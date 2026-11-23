@@ -7,3 +7,4 @@ data/.pip*
 data/.pull.log
 data/agentes/
 data/.secret_key
+data/web.log
