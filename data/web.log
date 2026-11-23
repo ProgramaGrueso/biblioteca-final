@@ -4,50 +4,56 @@
 INFO:werkzeug:[31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
  * Running on http://127.0.0.1:8095
 INFO:werkzeug:[33mPress CTRL+C to quit[0m
-INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 13:54:28] "GET /login HTTP/1.1" 200 -
-INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 13:54:31] "GET /login HTTP/1.1" 200 -
-INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 13:54:51] "GET /login HTTP/1.1" 200 -
-INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 13:54:51] "[32mPOST /login HTTP/1.1[0m" 302 -
-INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 13:54:51] "GET /panel HTTP/1.1" 200 -
-INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 13:54:51] "GET /panel HTTP/1.1" 200 -
-INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 13:54:51] "GET /panel HTTP/1.1" 200 -
-INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 13:54:51] "GET /catalogo HTTP/1.1" 200 -
-INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 13:54:51] "GET /catalogo?q=odontologia HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 14:00:13] "GET /login HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 14:00:13] "[32mPOST /login HTTP/1.1[0m" 302 -
+INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 14:00:13] "GET /panel HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 14:00:13] "GET /panel HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 14:00:13] "GET /panel HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 14:00:13] "GET /catalogo HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 14:00:13] "GET /catalogo?q=odontologia HTTP/1.1" 200 -
 INFO:httpx2:HTTP Request: GET https://huggingface.co/api/models/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2 "HTTP/1.1 200 OK"
 INFO:sentence_transformers.base.model:Loading SentenceTransformer model from sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2.
-Loading weights:   0%|          | 0/199 [00:00<?, ?it/s]Loading weights: 100%|██████████| 199/199 [00:00<00:00, 13769.97it/s]
+Loading weights:   0%|          | 0/199 [00:00<?, ?it/s]Loading weights: 100%|██████████| 199/199 [00:00<00:00, 12503.24it/s]
 INFO:httpx2:HTTP Request: GET https://huggingface.co/api/models/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2/tree/main/additional_chat_templates?recursive=false&expand=false "HTTP/1.1 404 Not Found"
 INFO:httpx2:HTTP Request: GET https://huggingface.co/api/models/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2/tree/main?recursive=true&expand=false "HTTP/1.1 200 OK"
 INFO:httpx2:HTTP Request: GET https://huggingface.co/api/models/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2 "HTTP/1.1 200 OK"
-INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 13:54:55] "GET /libro/46 HTTP/1.1" 200 -
-INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 13:54:55] "GET /prestamos HTTP/1.1" 200 -
-INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 13:54:55] "GET /socios HTTP/1.1" 200 -
-INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 13:54:55] "[33mGET /socios/1 HTTP/1.1[0m" 404 -
-INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 13:54:55] "GET /asistente HTTP/1.1" 200 -
-INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 13:54:55] "[31m[1mGET /admin/usuarios HTTP/1.1[0m" 403 -
-INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 13:54:55] "[31m[1mGET /admin/roles HTTP/1.1[0m" 403 -
-INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 13:54:55] "[31m[1mGET /admin/sedes HTTP/1.1[0m" 403 -
-INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 13:54:55] "GET /admin/auditoria HTTP/1.1" 200 -
-INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 13:54:55] "GET /catalogo?q=aprender+a+programar&inteligente=1 HTTP/1.1" 200 -
-INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 13:54:55] "[31m[1mPOST /prestamos/registrar HTTP/1.1[0m" 400 -
-INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 13:54:55] "GET /prestamos HTTP/1.1" 200 -
-INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 13:54:55] "[32mPOST /prestamos/registrar HTTP/1.1[0m" 302 -
-INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 13:54:55] "GET /prestamos HTTP/1.1" 200 -
-INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 13:54:55] "[32mPOST /prestamos/3001/devolver HTTP/1.1[0m" 302 -
-INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 13:54:56] "GET /prestamos HTTP/1.1" 200 -
-INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 13:54:56] "[32mPOST /prestamos/registrar HTTP/1.1[0m" 302 -
-INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 13:54:56] "GET /prestamos HTTP/1.1" 200 -
-INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 13:54:56] "GET /asistente HTTP/1.1" 200 -
-INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 13:54:57] "POST /api/asistente HTTP/1.1" 200 -
-INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 13:54:57] "GET /login HTTP/1.1" 200 -
-INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 13:54:57] "[32mPOST /login HTTP/1.1[0m" 302 -
-INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 13:54:57] "GET /panel HTTP/1.1" 200 -
-INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 13:54:57] "GET /panel HTTP/1.1" 200 -
-INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 13:54:57] "[31m[1mGET /admin/usuarios HTTP/1.1[0m" 403 -
-INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 13:54:57] "[31m[1mPOST /prestamos/registrar HTTP/1.1[0m" 400 -
-INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 13:54:57] "GET /login HTTP/1.1" 200 -
-INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 13:54:57] "[32mPOST /login HTTP/1.1[0m" 302 -
-INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 13:54:57] "GET /panel HTTP/1.1" 200 -
-INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 13:54:57] "GET /panel HTTP/1.1" 200 -
-INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 13:54:57] "GET /admin/usuarios HTTP/1.1" 200 -
-INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 13:54:57] "GET /admin/auditoria HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 14:00:18] "GET /libro/46 HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 14:00:18] "GET /prestamos HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 14:00:18] "GET /socios HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 14:00:18] "[33mGET /socios/1 HTTP/1.1[0m" 404 -
+INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 14:00:18] "GET /asistente HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 14:00:18] "[31m[1mGET /admin/usuarios HTTP/1.1[0m" 403 -
+INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 14:00:18] "[31m[1mGET /admin/roles HTTP/1.1[0m" 403 -
+INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 14:00:18] "[31m[1mGET /admin/sedes HTTP/1.1[0m" 403 -
+INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 14:00:18] "GET /admin/auditoria HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 14:00:18] "GET /catalogo?q=aprender+a+programar&inteligente=1 HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 14:00:18] "[31m[1mPOST /prestamos/registrar HTTP/1.1[0m" 400 -
+INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 14:00:18] "GET /prestamos HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 14:00:18] "[32mPOST /prestamos/registrar HTTP/1.1[0m" 302 -
+INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 14:00:18] "GET /prestamos HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 14:00:18] "[32mPOST /prestamos/3001/devolver HTTP/1.1[0m" 302 -
+INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 14:00:18] "GET /prestamos HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 14:00:18] "[32mPOST /prestamos/registrar HTTP/1.1[0m" 302 -
+INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 14:00:18] "GET /prestamos HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 14:00:18] "GET /asistente HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 14:00:21] "POST /api/asistente HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 14:00:21] "GET /login HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 14:00:21] "[32mPOST /login HTTP/1.1[0m" 302 -
+INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 14:00:21] "GET /panel HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 14:00:21] "GET /panel HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 14:00:21] "[31m[1mGET /admin/usuarios HTTP/1.1[0m" 403 -
+INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 14:00:21] "[31m[1mPOST /prestamos/registrar HTTP/1.1[0m" 400 -
+INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 14:00:21] "GET /login HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 14:00:21] "[32mPOST /login HTTP/1.1[0m" 302 -
+INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 14:00:21] "GET /panel HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 14:00:21] "GET /panel HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 14:00:21] "GET /admin/usuarios HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 14:00:21] "GET /admin/auditoria HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 14:00:27] "GET /login HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 14:00:27] "GET /static/css/estilos.css HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 14:00:27] "[33mGET /favicon.ico HTTP/1.1[0m" 404 -
+INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 14:00:28] "[32mPOST /login HTTP/1.1[0m" 302 -
+INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 14:00:28] "GET /panel HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 14:00:28] "[36mGET /static/css/estilos.css HTTP/1.1[0m" 304 -
+INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 14:00:35] "GET /catalogo?q=aprender+a+programar&inteligente=1 HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [23/Nov/2026 14:00:36] "[36mGET /static/css/estilos.css HTTP/1.1[0m" 304 -

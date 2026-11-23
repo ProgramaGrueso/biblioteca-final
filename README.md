@@ -1,0 +1,90 @@
+# Biblioteca Final · Sistema de gestión de biblioteca universitaria con IA
+
+Sistema web para una biblioteca universitaria **multisede**: catálogo de ~4 400 títulos (7 600 ejemplares) de todas las
+carreras, socios, préstamos y devoluciones, con **roles y permisos**, **sedes**, **auditoría** y un módulo de
+**inteligencia artificial** que busca y recomienda libros. Todo en Python.
+
+## Qué hace
+
+| Módulo | Descripción |
+|---|---|
+| Acceso | Login con clave cifrada (hash), sesión, CSRF en todos los formularios, permisos verificados en el servidor. |
+| Sedes y roles | 3 sedes (Lima Centro, Lima Norte, Arequipa). Cada usuario ve solo las sedes que se le asignan. Roles: Administrador, Bibliotecario y Consulta, con una matriz de permisos editable. |
+| Catálogo | Búsqueda por texto, filtro por área académica, paginación, ficha del libro con ejemplares por sede. |
+| Préstamos | Registro por código de ejemplar, tope de 3 préstamos por socio, plazo de 7 días, vencidos resaltados, devolución. Las reglas críticas viven en procedimientos almacenados de SQL Server con bloqueo, así dos bibliotecarios no pueden prestar el mismo ejemplar a la vez. |
+| Socios | Alta y edición, ficha con historial y recomendaciones personalizadas. |
+| Auditoría | Cada login, préstamo, devolución y cambio de usuarios o roles queda registrado. |
+| **IA** | Búsqueda en lenguaje natural, libros similares, «también lo prestaron», recomendaciones por socio y un asistente conversacional. |
+
+## La parte de IA
+
+- **Búsqueda inteligente (semántica):** cada libro (título, autores, materias, área) se convierte en un vector con un modelo de
+  embeddings multilingüe (`paraphrase-multilingual-MiniLM-L12-v2`, corre en CPU, sin internet tras la primera descarga). Una consulta como
+  «medicina del corazón» encuentra libros de cardiología aunque no compartan palabras. Respaldo automático con TF-IDF.
+- **Recomendador híbrido por socio:** combina tres señales: contenido (parecido con lo que el socio ya pidió, con más peso a lo reciente),
+  filtrado colaborativo (libros que piden juntos otros socios) y la carrera (qué piden los de su misma carrera, útil cuando no hay historial).
+  Excluye lo ya prestado, evita repetir temas (MMR) y explica el motivo («Porque pediste X», «Muy pedido en Odontología»).
+- **Asistente conversacional (RAG):** primero recupera libros del catálogo y luego un modelo de lenguaje redacta la respuesta usando solo esos
+  libros. Cadena de modelos con respaldo automático: `deepseek/deepseek-flash` → `opencode-go/deepseek-v4.1-flash` → modelo local → plantilla
+  sin IA que nunca falla. El campo `modelo` de cada respuesta indica cuál contestó.
+- **Evaluación:** `ia/EVALUACION.md` (hit-rate@10 frente a un baseline de popularidad).
+
+> **Aviso:** los socios y el historial de préstamos son **datos de demostración sintéticos**. Las cifras de la evaluación prueban que el
+> motor funciona y supera al baseline, no que recomiende bien a lectores reales. El catálogo sí es real (Open Library).
+
+## Cómo ejecutarlo
+
+Requisitos: Linux o Windows con Python 3.11+, Docker y conexión a internet la primera vez (modelo de embeddings y imagen de SQL Server).
+
+```bash
+# 1. Entorno
+python -m venv .venv && .venv/bin/pip install -r requirements.txt pymssql
+
+# 2. Archivo .env con los datos de SQL Server (no se sube al repositorio)
+#    MSSQL_HOST=127.0.0.1  MSSQL_PORT=1433  MSSQL_USER=sa  MSSQL_PASSWORD=<tu clave>  MSSQL_DB=biblioteca_final
+
+# 3. SQL Server en Docker (usa la misma clave del .env)
+docker run -d --name bibliotecafinal-sql -p 127.0.0.1:1433:1433 -e ACCEPT_EULA=Y \
+  -e MSSQL_PID=Developer -e MSSQL_SA_PASSWORD='<tu clave>' mcr.microsoft.com/mssql/server:2022-latest
+
+# 4. Base de datos y datos de demostración
+PYTHONPATH=. .venv/bin/python scripts/construir_bd.py
+PYTHONPATH=. .venv/bin/python scripts/datos_demo.py
+
+# 5. Índice de IA (la primera vez descarga el modelo, ~20 s de cálculo)
+PYTHONPATH=. .venv/bin/python -m ia.recomendador construir
+
+# 6. Aplicación
+PYTHONPATH=. .venv/bin/python -m app.web --port 8095      # http://127.0.0.1:8095
+```
+
+Si el contenedor ya existe: `docker start bibliotecafinal-sql` o el atajo `scripts/iniciar.sh`.
+
+**Usuarios de demostración** (clave `demo1234`): `admin` (todas las sedes), `biblio_centro`, `biblio_norte` y `consulta`.
+
+## Pruebas
+
+```bash
+PYTHONPATH=. .venv/bin/python -m unittest tests.test_servicios tests.test_ia tests.test_web
+```
+
+Las pruebas usan bases temporales y no tocan la base principal. Incluyen una prueba de concurrencia real (dos hilos prestando el mismo ejemplar: solo uno gana).
+
+## Estructura
+
+```
+app/web.py            rutas Flask, sesión, CSRF, permisos
+app/servicios.py      reglas de negocio (invocan los procedimientos almacenados)
+app/db.py, config.py  conexión a SQL Server (datos desde .env)
+app/templates, static pantallas y estilos
+db/schema.sql         tablas · db/procedimientos.sql: usp_Prestamo_Registrar / usp_Prestamo_Devolver
+ia/recomendador.py    búsqueda semántica, similares, colaborativo y recomendación híbrida
+ia/asistente.py       asistente RAG con cadena de modelos
+scripts/              construir_bd.py (esquema + catálogo + socios), datos_demo.py (historial sintético)
+data/origen/          catálogo scrapeado de Open Library (libros.json)
+SPEC.md               especificación y contratos entre módulos
+```
+
+## Tecnologías
+
+Python · Flask · SQL Server 2022 (Docker) con pymssql · NumPy · pandas · scikit-learn · sentence-transformers · opencode (acceso a modelos de lenguaje).

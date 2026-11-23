@@ -4,8 +4,7 @@ Arranque:
     PYTHONPATH=. .venv/bin/python -m app.web --port 8080
 
 La aplicación consume la capa de reglas de negocio de ``app.servicios`` (agente A)
-y el recomendador/asistente de ``ia`` (agente B). Si esos módulos todavía no
-existen, se degrada con mensajes claros en pantalla en lugar de fallar.
+y el recomendador/asistente de ``ia`` (agente B).
 """
 from __future__ import annotations
 
@@ -22,30 +21,12 @@ from flask import (
     Flask, abort, flash, g, jsonify, redirect, render_template, request,
     session, url_for,
 )
-from werkzeug.security import check_password_hash, generate_password_hash
 
+from app import servicios as svc
 from app.db import conectar, consultar, ejecutar
-
-# Los agentes A y B pueden no haber terminado cuando se escribe esta app.
-# El import se protege para que la web siga funcionando y avise en pantalla.
-try:
-    from app import servicios as svc
-    from app.servicios import ReglaNegocio
-except Exception:  # pragma: no cover - depende del estado de otros agentes
-    svc = None
-
-    class ReglaNegocio(Exception):
-        """Error de regla de negocio cuando la capa de servicios aún no existe."""
-
-try:
-    from ia.recomendador import Recomendador
-except Exception:  # pragma: no cover
-    Recomendador = None
-
-try:
-    from ia.asistente import Asistente
-except Exception:  # pragma: no cover
-    Asistente = None
+from app.servicios import ReglaNegocio
+from ia.asistente import Asistente
+from ia.recomendador import Recomendador
 
 RAIZ = Path(__file__).resolve().parent.parent
 log = logging.getLogger(__name__)
@@ -123,19 +104,12 @@ def requiere(permiso):
 
 
 def _auditar(accion, entidad=None, entidad_id=None, detalle=None):
-    """Registra en auditoría; usa el servicio de A y degrada a SQL directo."""
+    """Registra en auditoría a través de la capa de servicios."""
     u = usuario_actual() or {}
     sede = sede_activa() or {}
     try:
-        if svc is not None and hasattr(svc, "auditar"):
-            svc.auditar(conexion(), u.get("id"), sede.get("id"), accion,
-                        entidad, entidad_id, detalle)
-        else:
-            ejecutar(conexion(),
-                     "INSERT INTO auditoria (usuario_id, sede_id, accion, entidad, entidad_id, detalle) "
-                     "VALUES (%s, %s, %s, %s, %s, %s)",
-                     (u.get("id"), sede.get("id"), accion, entidad, entidad_id, detalle))
-            conexion().commit()
+        svc.auditar(conexion(), u.get("id"), sede.get("id"), accion,
+                    entidad, entidad_id, detalle)
     except Exception:  # la auditoría nunca debe tumbar la operación principal
         log.exception("No se pudo registrar auditoría: %s", accion)
 
@@ -237,24 +211,7 @@ def _resumen_sede():
     sede = sede_activa()
     if not sede:
         return {}
-    try:
-        if svc is not None and hasattr(svc, "resumen_sede"):
-            return svc.resumen_sede(conexion(), sede["id"])
-    except Exception:
-        log.exception("resumen_sede falló; se usa consulta directa")
-    sid = sede["id"]
-    r = consultar(conexion(),
-                  "SELECT "
-                  " (SELECT COUNT(DISTINCT e.libro_id) FROM ejemplares e WHERE e.sede_id=%s AND e.estado<>'baja') AS libros,"
-                  " (SELECT COUNT(*) FROM ejemplares e WHERE e.sede_id=%s AND e.estado<>'baja') AS ejemplares,"
-                  " (SELECT COUNT(*) FROM ejemplares e WHERE e.sede_id=%s AND e.estado='disponible') AS disponibles,"
-                  " (SELECT COUNT(*) FROM ejemplares e WHERE e.sede_id=%s AND e.estado='prestado') AS prestados,"
-                  " (SELECT COUNT(*) FROM socios s WHERE s.sede_id=%s AND s.activo=1) AS socios,"
-                  " (SELECT COUNT(*) FROM prestamos p WHERE p.sede_id=%s AND p.fecha_devolucion IS NULL) AS prestamos_activos,"
-                  " (SELECT COUNT(*) FROM prestamos p WHERE p.sede_id=%s AND p.fecha_devolucion IS NULL "
-                  "   AND p.fecha_vencimiento < CAST(GETDATE() AS DATE)) AS vencidos",
-                  (sid, sid, sid, sid, sid, sid, sid))
-    return r[0] if r else {}
+    return svc.resumen_sede(conexion(), sede["id"])
 
 
 def _prestamos(solo_vencidos=False, limite=100):
@@ -296,17 +253,11 @@ def _recomendador():
     app = current_app._get_current_object()
     if "recomendador" in app.extensions:
         return app.extensions["recomendador"]
-    instancia = None
-    if Recomendador is not None:
-        try:
-            instancia = Recomendador()
-        except TypeError:
-            try:
-                instancia = Recomendador(db_path=os.environ.get("MSSQL_DB", "data/biblioteca.db"))
-            except Exception:
-                log.exception("No se pudo crear el recomendador")
-        except Exception:
-            log.exception("No se pudo crear el recomendador")
+    try:
+        instancia = Recomendador()
+    except Exception:
+        log.exception("No se pudo crear el recomendador")
+        instancia = None
     app.extensions["recomendador"] = instancia
     return instancia
 
@@ -316,9 +267,9 @@ def _asistente():
     app = current_app._get_current_object()
     if "asistente" in app.extensions:
         return app.extensions["asistente"]
-    instancia = None
     rec = _recomendador()
-    if Asistente is not None and rec is not None:
+    instancia = None
+    if rec is not None:
         try:
             instancia = Asistente(rec)
         except Exception:
@@ -448,10 +399,7 @@ def create_app():
             clave = request.form.get("clave") or ""
             datos = None
             try:
-                if svc is not None and hasattr(svc, "verificar_login"):
-                    datos = svc.verificar_login(conexion(), usuario, clave)
-                else:
-                    datos = _login_sql(conexion(), usuario, clave)
+                datos = svc.verificar_login(conexion(), usuario, clave)
             except ReglaNegocio as exc:
                 error = str(exc)
             except Exception:
@@ -575,10 +523,7 @@ def create_app():
             u = usuario_actual()
             if not sede:
                 raise ReglaNegocio("No hay una sede activa seleccionada.")
-            if svc is not None and hasattr(svc, "registrar_prestamo"):
-                svc.registrar_prestamo(conexion(), ejemplar_id, socio_id, u["id"], sede["id"])
-            else:
-                _prestamo_sql(conexion(), ejemplar_id, socio_id, u["id"], sede["id"])
+            svc.registrar_prestamo(conexion(), ejemplar_id, socio_id, u["id"], sede["id"])
             flash("Préstamo registrado correctamente. Plazo: 7 días.", "ok")
         except ReglaNegocio as exc:
             conexion().rollback()
@@ -594,10 +539,7 @@ def create_app():
     def prestamo_devolver(prestamo_id):
         try:
             u = usuario_actual()
-            if svc is not None and hasattr(svc, "registrar_devolucion"):
-                svc.registrar_devolucion(conexion(), prestamo_id, u["id"])
-            else:
-                _devolucion_sql(conexion(), prestamo_id, u["id"])
+            svc.registrar_devolucion(conexion(), prestamo_id, u["id"])
             flash("Devolución registrada. El ejemplar vuelve a estar disponible.", "ok")
         except ReglaNegocio as exc:
             conexion().rollback()
@@ -708,11 +650,8 @@ def create_app():
                 sedes_ids = [int(x) for x in request.form.getlist("sedes") if x.isdigit()]
                 if not usuario or not nombre or not clave or not rol_id or not sedes_ids:
                     raise ReglaNegocio("Completa usuario, nombre, clave, rol y al menos una sede.")
-                if svc is not None and hasattr(svc, "crear_usuario"):
-                    svc.crear_usuario(conexion(), usuario, nombre, clave, rol_id, sedes_ids,
-                                      (usuario_actual() or {}).get("id"))
-                else:
-                    _crear_usuario_sql(usuario, nombre, clave, rol_id, sedes_ids)
+                svc.crear_usuario(conexion(), usuario, nombre, clave, rol_id, sedes_ids,
+                                  (usuario_actual() or {}).get("id"))
                 flash(f"Usuario «{usuario}» creado.", "ok")
             except ReglaNegocio as exc:
                 conexion().rollback()
@@ -732,12 +671,7 @@ def create_app():
             rol_id = int(request.form.get("rol_id", "0"))
             if not rol_id:
                 raise ReglaNegocio("Selecciona un rol.")
-            if svc is not None and hasattr(svc, "cambiar_rol"):
-                svc.cambiar_rol(conexion(), usuario_id, rol_id, (usuario_actual() or {}).get("id"))
-            else:
-                ejecutar(conexion(), "UPDATE usuarios SET rol_id=%s WHERE id=%s", (rol_id, usuario_id))
-                conexion().commit()
-                _auditar("cambio_rol", "usuario", usuario_id, f"rol_id={rol_id}")
+            svc.cambiar_rol(conexion(), usuario_id, rol_id, (usuario_actual() or {}).get("id"))
             flash("Rol actualizado.", "ok")
         except ReglaNegocio as exc:
             conexion().rollback()
@@ -805,10 +739,7 @@ def create_app():
     def admin_rol_permisos(rol_id):
         try:
             codigos = request.form.getlist("permisos")
-            if svc is not None and hasattr(svc, "set_permisos_rol"):
-                svc.set_permisos_rol(conexion(), rol_id, codigos, (usuario_actual() or {}).get("id"))
-            else:
-                _set_permisos_sql(rol_id, codigos)
+            svc.set_permisos_rol(conexion(), rol_id, codigos, (usuario_actual() or {}).get("id"))
             flash("Permisos del rol actualizados.", "ok")
         except ReglaNegocio as exc:
             conexion().rollback()
@@ -927,29 +858,6 @@ def create_app():
     return app
 
 
-# ---------------------------------------------------------------------------
-# Alternativas SQL mínimas (solo si app/servicios.py aún no está disponible)
-# ---------------------------------------------------------------------------
-def _login_sql(conn, usuario, clave):
-    filas = consultar(conn,
-                      "SELECT u.id, u.usuario, u.nombre, u.clave_hash, u.activo, "
-                      "r.id AS rol_id, r.nombre AS rol "
-                      "FROM usuarios u JOIN roles r ON r.id=u.rol_id WHERE u.usuario=%s",
-                      (usuario,))
-    if not filas or not filas[0]["activo"] or not check_password_hash(filas[0]["clave_hash"], clave):
-        return None
-    u = filas[0]
-    permisos = {p["codigo"] for p in consultar(
-        conn, "SELECT p.codigo FROM permisos p JOIN rol_permiso rp ON rp.permiso_id=p.id "
-              "WHERE rp.rol_id=%s", (u["rol_id"],))}
-    sedes = consultar(conn,
-                      "SELECT s.id, s.nombre FROM sedes s JOIN usuario_sede us ON us.sede_id=s.id "
-                      "WHERE us.usuario_id=%s AND s.activa=1 ORDER BY s.nombre", (u["id"],))
-    return {"id": u["id"], "usuario": u["usuario"], "nombre": u["nombre"], "rol": u["rol"],
-            "rol_id": u["rol_id"], "permisos": permisos, "sedes": sedes}
-
-
-
 def _destino_seguro(destino, por_defecto):
     """Solo permite redirigir a rutas internas (evita redirecciones abiertas)."""
     if destino and destino.startswith("/") and not destino.startswith("//"):
@@ -957,101 +865,9 @@ def _destino_seguro(destino, por_defecto):
     return por_defecto
 
 
-def _prestamo_sql(conn, ejemplar_id, socio_id, usuario_id, sede_id):
-    """Reglas mínimas si A no está listo. La versión definitiva usa procedimientos."""
-    socio = consultar(conn, "SELECT * FROM socios WHERE id=%s", (socio_id,))
-    if not socio or not socio[0]["activo"]:
-        raise ReglaNegocio("El socio no existe o está inactivo.")
-    if socio[0]["sede_id"] != sede_id:
-        raise ReglaNegocio("El socio pertenece a otra sede.")
-    ejemplar = consultar(conn, "SELECT * FROM ejemplares WHERE id=%s", (ejemplar_id,))
-    if not ejemplar or ejemplar[0]["sede_id"] != sede_id:
-        raise ReglaNegocio("El ejemplar no pertenece a la sede activa.")
-    if ejemplar[0]["estado"] != "disponible":
-        raise ReglaNegocio("El ejemplar no está disponible.")
-    activos = consultar(conn, "SELECT COUNT(*) AS n FROM prestamos "
-                              "WHERE socio_id=%s AND fecha_devolucion IS NULL", (socio_id,))[0]["n"]
-    if activos >= 3:
-        raise ReglaNegocio("El socio ya tiene 3 préstamos activos (máximo permitido).")
-    cur = conn.cursor()
-    try:
-        cur.execute("INSERT INTO prestamos (ejemplar_id, socio_id, usuario_id, sede_id, "
-                    "fecha_prestamo, fecha_vencimiento) VALUES (%s,%s,%s,%s,"
-                    "CAST(GETDATE() AS DATE), DATEADD(DAY, 7, CAST(GETDATE() AS DATE)))",
-                    (ejemplar_id, socio_id, usuario_id, sede_id))
-        cur.execute("UPDATE ejemplares SET estado='prestado' WHERE id=%s", (ejemplar_id,))
-        cur.execute("INSERT INTO auditoria (usuario_id, sede_id, accion, entidad, entidad_id, detalle) "
-                    "VALUES (%s,%s,'prestamo','ejemplar',%s,%s)",
-                    (usuario_id, sede_id, ejemplar_id, f"socio_id={socio_id}"))
-        conn.commit()
-    except Exception:
-        conn.rollback()
-        raise
-
-
-def _devolucion_sql(conn, prestamo_id, usuario_id):
-    filas = consultar(conn, "SELECT * FROM prestamos WHERE id=%s", (prestamo_id,))
-    if not filas or filas[0]["fecha_devolucion"] is not None:
-        raise ReglaNegocio("El préstamo no existe o ya fue devuelto.")
-    p = filas[0]
-    cur = conn.cursor()
-    try:
-        cur.execute("UPDATE prestamos SET fecha_devolucion=CAST(GETDATE() AS DATE) WHERE id=%s", (prestamo_id,))
-        cur.execute("UPDATE ejemplares SET estado='disponible' WHERE id=%s", (p["ejemplar_id"],))
-        cur.execute("INSERT INTO auditoria (usuario_id, sede_id, accion, entidad, entidad_id, detalle) "
-                    "VALUES (%s,%s,'devolucion','prestamo',%s,%s)",
-                    (usuario_id, p["sede_id"], prestamo_id, f"ejemplar_id={p['ejemplar_id']}"))
-        conn.commit()
-    except Exception:
-        conn.rollback()
-        raise
-
-
-def _crear_usuario_sql(usuario, nombre, clave, rol_id, sedes_ids):
-    cur = conexion().cursor()
-    try:
-        cur.execute("INSERT INTO usuarios (usuario, nombre, clave_hash, rol_id, activo) "
-                    "VALUES (%s,%s,%s,%s,1)",
-                    (usuario, nombre, generate_password_hash(clave), rol_id))
-        cur.execute("SELECT CAST(SCOPE_IDENTITY() AS INT) AS id")
-        nuevo = int(cur.fetchone()[0])
-        for sid in sedes_ids:
-            cur.execute("INSERT INTO usuario_sede (usuario_id, sede_id) VALUES (%s,%s)", (nuevo, sid))
-        conexion().commit()
-        _auditar("usuario_creado", "usuario", nuevo, usuario)
-    except Exception:
-        conexion().rollback()
-        raise
-
-
-def _set_permisos_sql(rol_id, codigos):
-    cur = conexion().cursor()
-    try:
-        cur.execute("DELETE FROM rol_permiso WHERE rol_id=%s", (rol_id,))
-        for codigo in codigos:
-            cur.execute("INSERT INTO rol_permiso (rol_id, permiso_id) "
-                        "SELECT %s, id FROM permisos WHERE codigo=%s", (rol_id, codigo))
-        conexion().commit()
-        _auditar("rol_permisos", "rol", rol_id, ", ".join(sorted(codigos)))
-    except Exception:
-        conexion().rollback()
-        raise
-
-
 # ---------------------------------------------------------------------------
 # Pequeños auxiliares de administración / socios
 # ---------------------------------------------------------------------------
-def _ejemplares_disponibles():
-    sede = sede_activa()
-    if not sede:
-        return []
-    return consultar(conexion(),
-                     "SELECT e.id, e.codigo, l.titulo FROM ejemplares e "
-                     "JOIN libros l ON l.id=e.libro_id "
-                     "WHERE e.sede_id=%s AND e.estado='disponible' ORDER BY l.titulo, e.codigo",
-                     (sede["id"],))
-
-
 def _historial_reciente():
     sede = sede_activa()
     if not sede:
