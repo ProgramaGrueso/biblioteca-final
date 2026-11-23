@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block titulo %}Usuarios · Biblioteca Universitaria{% endblock %}
+{% block contenido %}
+<div class="encabezado-pagina">
+  <div>
+    <h1>Usuarios del personal</h1>
+    <p class="subtitulo">Altas, roles, sedes asignadas y estado de acceso</p>
+  </div>
+  <span class="sello">{{ usuarios|length }} usuarios</span>
+</div>
+
+<section class="tarjeta">
+  <div class="tarjeta-cabecera"><h2>Registrar usuario</h2><span class="nota">La clave se guarda cifrada</span></div>
+  <form method="post" class="formulario">
+    <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+    <div class="form-fila">
+      <div class="campo"><label for="usuario">Usuario *</label><input id="usuario" name="usuario" required placeholder="ej. biblio_arequipa"></div>
+      <div class="campo"><label for="nombre">Nombre completo *</label><input id="nombre" name="nombre" required></div>
+    </div>
+    <div class="form-fila">
+      <div class="campo"><label for="clave">Clave inicial *</label><input id="clave" name="clave" type="password" required minlength="8" placeholder="mínimo 8 caracteres"></div>
+      <div class="campo">
+        <label for="rol_id">Rol *</label>
+        <select id="rol_id" name="rol_id" required>
+          <option value="">Selecciona…</option>
+          {% for r in roles %}<option value="{{ r.id }}">{{ r.nombre }}</option>{% endfor %}
+        </select>
+      </div>
+    </div>
+    <div class="campo">
+      <label>Sedes asignadas *</label>
+      <div class="opciones">
+        {% for s in sedes %}
+        <label class="opcion"><input type="checkbox" name="sedes" value="{{ s.id }}"> {{ s.nombre }}{% if not s.activa %} (inactiva){% endif %}</label>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="form-acciones"><button class="boton boton-primario" type="submit">Crear usuario</button></div>
+  </form>
+</section>
+
+<section class="tarjeta">
+  <div class="tarjeta-cabecera"><h2>Usuarios registrados</h2></div>
+  <div class="tabla-envoltura">
+    <table class="tabla">
+      <thead><tr><th>Usuario</th><th>Nombre</th><th>Sedes</th><th>Rol</th><th>Estado</th><th>Acceso</th></tr></thead>
+      <tbody>
+        {% for u in usuarios %}
+        <tr>
+          <td><strong>{{ u.usuario }}</strong></td>
+          <td>{{ u.nombre }}</td>
+          <td>
+            {{ u.sedes or '—' }}
+            <details class="editar-sedes">
+              <summary>Editar</summary>
+              <form method="post" action="{{ url_for('admin_usuario_sedes', usuario_id=u.id) }}">
+                <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                {% set asignadas = (u.sedes_ids or '').split(',') %}
+                {% for s in sedes %}
+                <label class="opcion"><input type="checkbox" name="sedes" value="{{ s.id }}" {{ 'checked' if (s.id|string) in asignadas }}> {{ s.nombre }}</label>
+                {% endfor %}
+                <button class="boton boton-primario boton-pequeno" type="submit">Guardar sedes</button>
+              </form>
+            </details>
+          </td>
+          <td>
+            <form method="post" action="{{ url_for('admin_usuario_rol', usuario_id=u.id) }}" class="form-inline">
+              <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+              <select name="rol_id" onchange="this.form.submit()" aria-label="Cambiar rol de {{ u.usuario }}">
+                {% for r in roles %}<option value="{{ r.id }}" {{ 'selected' if r.id == u.rol_id }}>{{ r.nombre }}</option>{% endfor %}
+              </select>
+            </form>
+          </td>
+          <td>{% if u.activo %}<span class="insignia insignia-verde">activo</span>{% else %}<span class="insignia insignia-gris">inactivo</span>{% endif %}</td>
+          <td>
+            {% if u.id != usuario.id %}
+            <form method="post" action="{{ url_for('admin_usuario_estado', usuario_id=u.id) }}">
+              <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+              <input type="hidden" name="activo" value="{{ '0' if u.activo else '1' }}">
+              <button class="boton boton-suave boton-pequeno" type="submit">{{ 'Desactivar' if u.activo else 'Activar' }}</button>
+            </form>
+            {% else %}
+            <span class="nota">Tu cuenta</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

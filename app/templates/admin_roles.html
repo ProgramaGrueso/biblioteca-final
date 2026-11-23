@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block titulo %}Roles y permisos · Biblioteca Universitaria{% endblock %}
+{% block contenido %}
+<div class="encabezado-pagina">
+  <div>
+    <h1>Roles y permisos</h1>
+    <p class="subtitulo">Matriz editable: marca los permisos que concede cada rol</p>
+  </div>
+  <span class="sello">{{ roles|length }} roles · {{ permisos|length }} permisos</span>
+</div>
+
+<div class="aviso aviso-info">Los cambios de permisos se aplican en el siguiente inicio de sesión de cada usuario. Las rutas del servidor comprueban el permiso en cada petición.</div>
+
+<div class="rejilla-roles">
+  {% for r in roles %}
+  <section class="tarjeta">
+    <div class="tarjeta-cabecera">
+      <div>
+        <h2>{{ r.nombre }}</h2>
+        <span class="nota">{{ total_usuarios.get(r.id, 0) }} usuario{{ 's' if total_usuarios.get(r.id, 0) != 1 }}</span>
+      </div>
+    </div>
+    {% if r.descripcion %}<p class="nota">{{ r.descripcion }}</p>{% endif %}
+    <form method="post" action="{{ url_for('admin_rol_permisos', rol_id=r.id) }}" class="formulario">
+      <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+      <div class="matriz-permisos">
+        {% for p in permisos %}
+        <label class="opcion-permiso">
+          <input type="checkbox" name="permisos" value="{{ p.codigo }}" {{ 'checked' if (r.id, p.id) in mapa }}>
+          <span><strong>{{ p.codigo }}</strong><small>{{ p.descripcion or '' }}</small></span>
+        </label>
+        {% endfor %}
+      </div>
+      <div class="form-acciones"><button class="boton boton-primario boton-pequeno" type="submit">Guardar permisos</button></div>
+    </form>
+  </section>
+  {% endfor %}
+</div>
+{% endblock %}

@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% from "_macros.html" import tarjeta_libro %}
+{% block titulo %}{{ socio.nombre }} · Biblioteca Universitaria{% endblock %}
+{% block contenido %}
+<nav class="migas"><a href="{{ url_for('socios') }}">Socios</a> / <span>{{ socio.nombre }}</span></nav>
+
+<div class="ficha-socio">
+  <div class="tarjeta">
+    <div class="tarjeta-cabecera">
+      <h1>{{ socio.nombre }}</h1>
+      {% if socio.activo %}<span class="insignia insignia-verde">activo</span>
+      {% else %}<span class="insignia insignia-gris">inactivo</span>{% endif %}
+    </div>
+    <dl class="datos-grid">
+      <div><dt>Código</dt><dd>{{ socio.codigo }}</dd></div>
+      <div><dt>DNI</dt><dd>{{ socio.dni }}</dd></div>
+      <div><dt>Carrera</dt><dd>{{ socio.carrera }}</dd></div>
+      <div><dt>Tipo</dt><dd>{{ socio.tipo }}</dd></div>
+      <div><dt>Correo</dt><dd>{{ socio.correo or '—' }}</dd></div>
+      <div><dt>Sede</dt><dd>{{ socio.sede }}</dd></div>
+    </dl>
+    <div class="form-acciones">
+      {% if tiene('socio.editar') %}
+      <a class="boton boton-suave" href="{{ url_for('socio_editar', socio_id=socio.id) }}">Editar socio</a>
+      {% endif %}
+      {% if tiene('prestamo.registrar') %}
+      <a class="boton boton-primario" href="{{ url_for('prestamos') }}">Registrar préstamo</a>
+      {% endif %}
+    </div>
+  </div>
+  <div class="tarjeta mini-resumen">
+    {% set activos = historial|selectattr('fecha_devolucion', 'none')|list %}
+    <div class="kpi"><span class="kpi-numero">{{ historial|length }}</span><span class="kpi-texto">Préstamos históricos</span></div>
+    <div class="kpi {{ 'kpi-rojo' if activos|length >= 3 else 'kpi-azul' }}"><span class="kpi-numero">{{ activos|length }} / 3</span><span class="kpi-texto">Activos</span></div>
+  </div>
+</div>
+
+<section class="tarjeta">
+  <div class="tarjeta-cabecera"><h2>Historial de préstamos</h2><span class="nota">{{ historial|length }} registros</span></div>
+  {% if historial %}
+  <div class="tabla-envoltura">
+    <table class="tabla">
+      <thead><tr><th>Libro</th><th>Ejemplar</th><th>Prestado</th><th>Vence</th><th>Devuelto</th><th>Estado</th></tr></thead>
+      <tbody>
+        {% for p in historial %}
+        <tr class="{{ 'fila-vencida' if not p.fecha_devolucion and p.fecha_vencimiento and p.fecha_vencimiento < hoy }}">
+          <td>{{ p.titulo }}</td>
+          <td>{{ p.ejemplar }}</td>
+          <td>{{ p.fecha_prestamo|fecha }}</td>
+          <td>{{ p.fecha_vencimiento|fecha }}</td>
+          <td>{{ p.fecha_devolucion|fecha }}</td>
+          <td>
+            {% if p.fecha_devolucion %}<span class="insignia insignia-verde">devuelto</span>
+            {% else %}<span class="insignia insignia-azul">activo</span>{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="vacio">El socio aún no tiene préstamos.</p>
+  {% endif %}
+</section>
+
+{% if recomendados %}
+<section class="seccion-recomendados">
+  <h2>Recomendados para ti</h2>
+  <p class="subtitulo">Sugerencias personalizadas según la carrera y el historial del socio.</p>
+  <div class="rejilla-libros compacta">
+    {% for l in recomendados %}{{ tarjeta_libro(l, mostrar_score=true) }}{% endfor %}
+  </div>
+</section>
+{% endif %}
+{% endblock %}

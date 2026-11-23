@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+{% block titulo %}Préstamos · Biblioteca Universitaria{% endblock %}
+{% block contenido %}
+<div class="encabezado-pagina">
+  <div>
+    <h1>Préstamos</h1>
+    <p class="subtitulo">Circulación de {{ sede_activa.nombre if sede_activa }} · plazo de 7 días</p>
+  </div>
+  <div class="acciones">
+    <span class="sello">{{ activos|length }} activos</span>
+    {% if vencidos %}<span class="sello sello-rojo">{{ vencidos|length }} vencidos</span>{% endif %}
+  </div>
+</div>
+
+{% if tiene('prestamo.registrar') %}
+<section class="tarjeta">
+  <div class="tarjeta-cabecera">
+    <h2>Registrar préstamo</h2>
+    <span class="nota">Máximo 3 préstamos activos por socio</span>
+  </div>
+  <form method="post" action="{{ url_for('prestamo_registrar') }}" class="form-fila">
+    <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+    <input type="hidden" name="volver" value="{{ url_for('prestamos') }}">
+    <div class="campo">
+      <label for="socio_id">Socio</label>
+      <select id="socio_id" name="socio_id" required>
+        <option value="">Selecciona un socio…</option>
+        {% for s in socios %}
+        <option value="{{ s.id }}">{{ s.nombre }} ({{ s.codigo }}) · {{ s.carrera }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="campo">
+      <label for="ejemplar_id">Ejemplar disponible</label>
+      <select id="ejemplar_id" name="ejemplar_id" required>
+        <option value="">Selecciona un ejemplar…</option>
+        {% for e in ejemplares %}
+        <option value="{{ e.id }}">{{ e.titulo }} · {{ e.codigo }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <button class="boton boton-primario" type="submit">Registrar préstamo</button>
+  </form>
+  {% if not socios or not ejemplares %}
+  <p class="nota">Registra socios y verifica que existan ejemplares disponibles en esta sede.</p>
+  {% endif %}
+</section>
+{% endif %}
+
+<section class="tarjeta">
+  <div class="tarjeta-cabecera">
+    <h2>Préstamos activos</h2>
+    <span class="nota">{{ activos|length }} en curso</span>
+  </div>
+  {% if activos %}
+  <div class="tabla-envoltura">
+    <table class="tabla">
+      <thead><tr><th>Socio</th><th>Libro / ejemplar</th><th>Prestado</th><th>Vence</th><th>Estado</th><th>Acción</th></tr></thead>
+      <tbody>
+        {% for p in activos %}
+        <tr class="{{ 'fila-vencida' if p.dias_atraso and p.dias_atraso > 0 }}">
+          <td><strong>{{ p.socio }}</strong><br><small>{{ p.socio_codigo }} · {{ p.carrera }}</small></td>
+          <td>{{ p.titulo }}<br><small>Ejemplar {{ p.ejemplar }}</small></td>
+          <td>{{ p.fecha_prestamo|fecha }}</td>
+          <td>{{ p.fecha_vencimiento|fecha }}</td>
+          <td>
+            {% if p.dias_atraso and p.dias_atraso > 0 %}
+            <span class="insignia insignia-roja">{{ p.dias_atraso }} días de atraso</span>
+            {% else %}
+            <span class="insignia insignia-azul">En plazo</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if tiene('prestamo.devolver') %}
+            <form method="post" action="{{ url_for('prestamo_devolver', prestamo_id=p.id) }}">
+              <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+              <input type="hidden" name="volver" value="{{ url_for('prestamos') }}">
+              <button class="boton boton-suave boton-pequeno" type="submit">Devolver</button>
+            </form>
+            {% else %}
+            <span class="nota">—</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="vacio">No hay préstamos activos en esta sede.</p>
+  {% endif %}
+</section>
+
+<section class="tarjeta">
+  <div class="tarjeta-cabecera">
+    <h2>Vencidos</h2>
+    <span class="nota">{{ vencidos|length }} requieren seguimiento</span>
+  </div>
+  {% if vencidos %}
+  <div class="tabla-envoltura">
+    <table class="tabla">
+      <thead><tr><th>Socio</th><th>Libro</th><th>Vence</th><th>Atraso</th><th>Acción</th></tr></thead>
+      <tbody>
+        {% for p in vencidos %}
+        <tr class="fila-vencida">
+          <td>{{ p.socio }}<br><small>{{ p.socio_codigo }}</small></td>
+          <td>{{ p.titulo }}</td>
+          <td>{{ p.fecha_vencimiento|fecha }}</td>
+          <td><strong>{{ p.dias_atraso }} días</strong></td>
+          <td>
+            {% if tiene('prestamo.devolver') %}
+            <form method="post" action="{{ url_for('prestamo_devolver', prestamo_id=p.id) }}">
+              <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+              <input type="hidden" name="volver" value="{{ url_for('prestamos') }}">
+              <button class="boton boton-suave boton-pequeno" type="submit">Devolver</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="vacio">No hay préstamos vencidos.</p>
+  {% endif %}
+</section>
+
+<section class="tarjeta">
+  <div class="tarjeta-cabecera"><h2>Historial reciente</h2><span class="nota">Últimos 15 movimientos</span></div>
+  {% if historial %}
+  <div class="tabla-envoltura">
+    <table class="tabla tabla-compacta">
+      <thead><tr><th>Socio</th><th>Libro</th><th>Prestado</th><th>Devuelto</th></tr></thead>
+      <tbody>
+        {% for p in historial %}
+        <tr>
+          <td>{{ p.socio }}</td>
+          <td>{{ p.titulo }}</td>
+          <td>{{ p.fecha_prestamo|fecha }}</td>
+          <td>{{ p.fecha_devolucion|fecha }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="vacio">Sin movimientos registrados.</p>
+  {% endif %}
+</section>
+{% endblock %}

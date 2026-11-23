@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% from "_macros.html" import tarjeta_libro %}
+{% block titulo %}Catálogo · Biblioteca Universitaria{% endblock %}
+{% block contenido %}
+<div class="encabezado-pagina">
+  <div>
+    <h1>Catálogo</h1>
+    <p class="subtitulo">Explora los títulos disponibles en {{ sede_activa.nombre if sede_activa }}</p>
+  </div>
+  <span class="sello">{{ total }} resultado{{ 's' if total != 1 }}</span>
+</div>
+
+<form class="buscador" method="get" action="{{ url_for('catalogo') }}">
+  <div class="buscador-campo">
+    <input type="search" name="q" value="{{ texto }}" placeholder="Busca por título, autor, materia o ISBN…" aria-label="Buscar libros">
+  </div>
+  <select name="area" aria-label="Filtrar por área">
+    <option value="">Todas las áreas</option>
+    {% for a in areas %}
+    <option value="{{ a }}" {{ 'selected' if a == area }}>{{ a }}</option>
+    {% endfor %}
+  </select>
+  <label class="interruptor" title="Usa el recomendador semántico del módulo de IA">
+    <input type="checkbox" name="inteligente" value="1" {{ 'checked' if inteligente }}>
+    <span>Búsqueda inteligente</span>
+  </label>
+  <button class="boton boton-primario" type="submit">Buscar</button>
+</form>
+
+{% if inteligente %}
+<div class="nota-ia">
+  <strong>Búsqueda inteligente activa.</strong>
+  Los resultados se ordenan por similitud semántica con tu consulta
+  {% if recomendaciones %}({{ recomendaciones|length }} coincidencias){% endif %}.
+  <a href="{{ url_for('catalogo', q=texto, area=area) }}">Volver a la búsqueda normal</a>
+</div>
+{% endif %}
+
+{% if libros %}
+<div class="rejilla-libros">
+  {% for l in libros %}
+    {{ tarjeta_libro(l, mostrar_score=inteligente) }}
+  {% endfor %}
+</div>
+
+{% if not inteligente and paginas > 1 %}
+<nav class="paginacion" aria-label="Paginación del catálogo">
+  {% if pagina > 1 %}
+  <a class="boton boton-suave" href="{{ url_for('catalogo', q=texto, area=area, pagina=pagina-1) }}">← Anterior</a>
+  {% endif %}
+  <span>Página {{ pagina }} de {{ paginas }}</span>
+  {% if pagina < paginas %}
+  <a class="boton boton-suave" href="{{ url_for('catalogo', q=texto, area=area, pagina=pagina+1) }}">Siguiente →</a>
+  {% endif %}
+</nav>
+{% endif %}
+
+{% elif inteligente and not recomendaciones %}
+<div class="tarjeta vacio">
+  <p>El módulo de búsqueda inteligente aún no está disponible o no encontró coincidencias.</p>
+  <p><a class="enlace" href="{{ url_for('catalogo', q=texto, area=area) }}">Probar con la búsqueda normal</a></p>
+</div>
+{% else %}
+<div class="tarjeta vacio">
+  <p>No se encontraron libros con esos criterios{% if texto %} para «{{ texto }}»{% endif %}.</p>
+  <p><a class="enlace" href="{{ url_for('catalogo') }}">Limpiar búsqueda</a></p>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block titulo %}Biblioteca Universitaria{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/estilos.css') }}">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar" id="sidebar">
+    <div class="marca">
+      <span class="marca-icono" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16.5a1.5 1.5 0 0 1-1.5 1.5H6.5A2.5 2.5 0 0 1 4 18.5v-13Zm2.5-.5a.5.5 0 0 0-.5.5v12.6c.3-.1.7-.1 1-.1H18V5H6.5Z"/><path d="M8 8h7v1.6H8V8Zm0 3.2h7v1.6H8v-1.6Z"/></svg>
+      </span>
+      <div>
+        <strong>Biblioteca</strong>
+        <span>Universitaria</span>
+      </div>
+    </div>
+    <nav class="menu">
+      <p class="menu-titulo">Operación</p>
+      {% if tiene('reporte.ver') %}
+      <a href="{{ url_for('panel') }}" class="{{ 'activo' if request.endpoint == 'panel' }}">Panel general</a>
+      {% endif %}
+      {% if tiene('catalogo.ver') %}
+      <a href="{{ url_for('catalogo') }}" class="{{ 'activo' if request.endpoint in ['catalogo','libro'] }}">Catálogo</a>
+      {% endif %}
+      {% if tiene('prestamo.ver') %}
+      <a href="{{ url_for('prestamos') }}" class="{{ 'activo' if request.endpoint == 'prestamos' }}">Préstamos</a>
+      {% endif %}
+      {% if tiene('socio.ver') %}
+      <a href="{{ url_for('socios') }}" class="{{ 'activo' if request.endpoint in ['socios','socio_detalle','socio_nuevo','socio_editar'] }}">Socios</a>
+      {% endif %}
+      {% if tiene('ia.usar') %}
+      <a href="{{ url_for('asistente') }}" class="{{ 'activo' if request.endpoint == 'asistente' }}">Asistente IA</a>
+      {% endif %}
+
+      {% if tiene('usuario.admin') or tiene('rol.admin') or tiene('sede.admin') or tiene('auditoria.ver') %}
+      <p class="menu-titulo">Administración</p>
+      {% if tiene('usuario.admin') %}
+      <a href="{{ url_for('admin_usuarios') }}" class="{{ 'activo' if request.endpoint == 'admin_usuarios' }}">Usuarios</a>
+      {% endif %}
+      {% if tiene('rol.admin') %}
+      <a href="{{ url_for('admin_roles') }}" class="{{ 'activo' if request.endpoint == 'admin_roles' }}">Roles y permisos</a>
+      {% endif %}
+      {% if tiene('sede.admin') %}
+      <a href="{{ url_for('admin_sedes') }}" class="{{ 'activo' if request.endpoint == 'admin_sedes' }}">Sedes</a>
+      {% endif %}
+      {% if tiene('auditoria.ver') %}
+      <a href="{{ url_for('auditoria') }}" class="{{ 'activo' if request.endpoint == 'auditoria' }}">Auditoría</a>
+      {% endif %}
+      {% endif %}
+    </nav>
+    <div class="sidebar-pie">
+      <span>{{ usuario.rol }}</span>
+      <small>{{ usuario.nombre }}</small>
+    </div>
+  </aside>
+
+  <div class="principal">
+    <header class="barra">
+      <button class="hamburguesa" type="button" onclick="document.getElementById('sidebar').classList.toggle('abierta')" aria-label="Abrir menú">☰</button>
+      <div class="barra-sede">
+        <span class="etiqueta">Sede activa</span>
+        <form method="post" action="{{ url_for('cambiar_sede') }}" class="selector-sede">
+          <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+          <input type="hidden" name="volver" value="{{ request.path }}">
+          <select name="sede_id" onchange="this.form.submit()" aria-label="Cambiar sede">
+            {% for s in sedes_usuario %}
+            <option value="{{ s.id }}" {{ 'selected' if sede_activa and sede_activa.id == s.id }}>{{ s.nombre }}</option>
+            {% endfor %}
+          </select>
+        </form>
+      </div>
+      <div class="barra-usuario">
+        <span class="usuario-nombre">{{ usuario.nombre }}</span>
+        <span class="usuario-rol">{{ usuario.rol }}</span>
+        <form method="post" action="{{ url_for('logout') }}">
+          <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+          <button class="boton boton-suave boton-pequeno" type="submit">Salir</button>
+        </form>
+      </div>
+    </header>
+
+    <main class="contenido">
+      {% with mensajes = get_flashed_messages(with_categories=true) %}
+        {% if mensajes %}
+        <div class="avisos">
+          {% for categoria, mensaje in mensajes %}
+          <div class="aviso {{ 'aviso-error' if categoria == 'error' else 'aviso-ok' }}">{{ mensaje }}</div>
+          {% endfor %}
+        </div>
+        {% endif %}
+      {% endwith %}
+      {% block contenido %}{% endblock %}
+    </main>
+    <footer class="pie">
+      Sistema de Biblioteca Universitaria multisede · {{ anio_actual }} · Datos de demostración sintéticos
+    </footer>
+  </div>
+</div>
+<script>
+  document.addEventListener('click', function (e) {
+    const sidebar = document.getElementById('sidebar');
+    if (sidebar && sidebar.classList.contains('abierta') && !sidebar.contains(e.target) && !e.target.closest('.hamburguesa')) {
+      sidebar.classList.remove('abierta');
+    }
+  });
+</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

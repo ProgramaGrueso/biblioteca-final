@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block titulo %}Sedes · Biblioteca Universitaria{% endblock %}
+{% block contenido %}
+<div class="encabezado-pagina">
+  <div>
+    <h1>Sedes</h1>
+    <p class="subtitulo">Administra las sedes de la biblioteca</p>
+  </div>
+  <span class="sello">{{ sedes|length }} sedes</span>
+</div>
+
+<section class="tarjeta">
+  <div class="tarjeta-cabecera"><h2>Nueva sede</h2></div>
+  <form method="post" class="form-fila">
+    <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+    <div class="campo"><label for="nombre">Nombre *</label><input id="nombre" name="nombre" required placeholder="ej. Sede Cusco"></div>
+    <div class="campo"><label for="direccion">Dirección</label><input id="direccion" name="direccion" placeholder="opcional"></div>
+    <button class="boton boton-primario" type="submit">Crear sede</button>
+  </form>
+</section>
+
+<section class="tarjeta">
+  <div class="tarjeta-cabecera"><h2>Sedes registradas</h2></div>
+  <div class="tabla-envoltura">
+    <table class="tabla">
+      <thead><tr><th>Sede</th><th>Dirección</th><th>Ejemplares</th><th>Socios</th><th>Estado</th><th>Acción</th></tr></thead>
+      <tbody>
+        {% for s in sedes %}
+        <tr>
+          <td><strong>{{ s.nombre }}</strong></td>
+          <td>{{ s.direccion or '—' }}</td>
+          <td>{{ s.ejemplares }}</td>
+          <td>{{ s.socios }}</td>
+          <td>{% if s.activa %}<span class="insignia insignia-verde">activa</span>{% else %}<span class="insignia insignia-gris">inactiva</span>{% endif %}</td>
+          <td>
+            <form method="post" action="{{ url_for('admin_sede_estado', sede_id=s.id) }}">
+              <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+              <input type="hidden" name="activa" value="{{ '0' if s.activa else '1' }}">
+              <button class="boton boton-suave boton-pequeno" type="submit">{{ 'Desactivar' if s.activa else 'Activar' }}</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

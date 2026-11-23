@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ingresar · Biblioteca Universitaria</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/estilos.css') }}">
+</head>
+<body class="fondo-login">
+  <div class="login-panel">
+    <section class="login-marca">
+      <div class="marca-login">
+        <span class="marca-icono grande" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16.5a1.5 1.5 0 0 1-1.5 1.5H6.5A2.5 2.5 0 0 1 4 18.5v-13Zm2.5-.5a.5.5 0 0 0-.5.5v12.6c.3-.1.7-.1 1-.1H18V5H6.5Z"/><path d="M8 8h7v1.6H8V8Zm0 3.2h7v1.6H8v-1.6Z"/></svg>
+        </span>
+        <h1>Biblioteca<br>Universitaria</h1>
+        <p>Gestión de catálogo, préstamos y socios para las sedes de Lima Centro, Lima Norte y Arequipa.</p>
+      </div>
+      <ul class="login-lista">
+        <li>Catálogo multisede con búsqueda inteligente</li>
+        <li>Préstamos con reglas y trazabilidad</li>
+        <li>Recomendaciones con inteligencia artificial</li>
+      </ul>
+      <small>Datos de demostración sintéticos · Acceso restringido al personal autorizado</small>
+    </section>
+    <section class="login-formulario">
+      <h2>Iniciar sesión</h2>
+      <p class="ayuda">Ingresa con tu usuario institucional.</p>
+      {% if error %}<div class="aviso aviso-error">{{ error }}</div>{% endif %}
+      <form method="post" action="{{ url_for('login') }}">
+        <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+        <input type="hidden" name="next" value="{{ next }}">
+        <label for="usuario">Usuario</label>
+        <input id="usuario" name="usuario" type="text" autocomplete="username" required autofocus placeholder="ej. admin">
+        <label for="clave">Contraseña</label>
+        <input id="clave" name="clave" type="password" autocomplete="current-password" required placeholder="••••••••">
+        <button class="boton boton-primario boton-ancho" type="submit">Ingresar</button>
+      </form>
+      <p class="nota-demo">Cuentas de demostración: <strong>admin</strong>, <strong>biblio_centro</strong>, <strong>biblio_norte</strong> y <strong>consulta</strong> · clave <strong>demo1234</strong>.</p>
+    </section>
+  </div>
+</body>
+</html>

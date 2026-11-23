@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block titulo %}Asistente IA · Biblioteca Universitaria{% endblock %}
+{% block contenido %}
+<div class="encabezado-pagina">
+  <div>
+    <h1>Asistente bibliotecario</h1>
+    <p class="subtitulo">Pregunta en lenguaje natural y recibe recomendaciones de la colección de {{ sede_activa.nombre if sede_activa }}</p>
+  </div>
+  <span class="sello">IA</span>
+</div>
+
+{% if not ia_disponible %}
+<div class="aviso aviso-error">El módulo de inteligencia artificial aún no está disponible. Puedes seguir usando el catálogo y la búsqueda normal.</div>
+{% endif %}
+
+<div class="asistente">
+  <div class="chat" id="chat">
+    <div class="mensaje mensaje-bot">
+      <div class="burbuja">
+        <p>¡Hola! Soy tu asistente bibliotecario. Puedo recomendarte libros según tus intereses, tu carrera o lo que estés buscando.</p>
+        <p>Prueba con: «libros de programación para empezar», «algo de novela histórica» o «material de anatomía».</p>
+      </div>
+    </div>
+  </div>
+
+  <form class="chat-form" id="form-asistente">
+    <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+    <div class="chat-controles">
+      <select id="socio-ia" aria-label="Personalizar recomendaciones para un socio">
+        <option value="">Recomendación general</option>
+        {% for s in socios %}
+        <option value="{{ s.id }}">{{ s.nombre }} · {{ s.carrera }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="chat-entrada">
+      <textarea id="pregunta" name="pregunta" rows="1" placeholder="Escribe tu pregunta…" required></textarea>
+      <button class="boton boton-primario" type="submit" id="enviar-ia" {{ 'disabled' if not ia_disponible }}>Enviar</button>
+    </div>
+    <p class="nota">El asistente responde únicamente con libros del catálogo. Puede tardar unos segundos.</p>
+  </form>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/asistente.js') }}"></script>
+{% endblock %}

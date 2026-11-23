@@ -1,0 +1,32 @@
+{% macro tarjeta_libro(l, mostrar_score=false) -%}
+{% set libro_id = l.get('id') or l.get('libro_id') %}
+<article class="libro-card">
+  <a class="libro-portada" href="{{ url_for('libro', libro_id=libro_id) }}">
+    {% if l.get('portada_url') %}
+    <img src="{{ l.get('portada_url') }}" alt="Portada de {{ l.get('titulo') }}" loading="lazy"
+         onerror="this.style.display='none'; this.parentElement.classList.add('sin-imagen');">
+    {% else %}
+    <span class="portada-vacia">📚</span>
+    {% endif %}
+  </a>
+  <div class="libro-cuerpo">
+    <h3><a href="{{ url_for('libro', libro_id=libro_id) }}">{{ l.get('titulo') }}</a></h3>
+    <p class="libro-autor">{{ l.get('autores') or 'Autor no registrado' }}</p>
+    <p class="libro-meta">
+      {% if l.get('anio_primera_edicion') %}{{ l.get('anio_primera_edicion') }}{% endif %}
+      {% if l.get('area') %} · <span class="chip">{{ l.get('area') }}</span>{% endif %}
+    </p>
+    {% if mostrar_score and l.get('score') is not none %}
+    <p class="libro-score">Coincidencia {{ '%.0f'|format((l.get('score') or 0) * 100) }}%</p>
+    {% if l.get('motivo') %}<p class="libro-motivo">{{ l.get('motivo') }}</p>{% endif %}
+    {% endif %}
+    {% if l.get('disponibles') is not none %}
+      {% if l.get('disponibles') and l.get('disponibles') > 0 %}
+      <span class="insignia insignia-verde">{{ l.get('disponibles') }} disponible{{ 's' if l.get('disponibles') != 1 }}</span>
+      {% else %}
+      <span class="insignia insignia-gris">Sin disponibles</span>
+      {% endif %}
+    {% endif %}
+  </div>
+</article>
+{%- endmacro %}

@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block titulo %}Auditoría · Biblioteca Universitaria{% endblock %}
+{% block contenido %}
+<div class="encabezado-pagina">
+  <div>
+    <h1>Auditoría</h1>
+    <p class="subtitulo">Trazabilidad de operaciones en {{ sede_activa.nombre if sede_activa }}</p>
+  </div>
+  <span class="sello">{{ total }} registros</span>
+</div>
+
+<form class="buscador" method="get" action="{{ url_for('auditoria') }}">
+  <input type="text" name="usuario" value="{{ usuario }}" placeholder="Usuario o nombre">
+  <input type="text" name="accion" value="{{ accion }}" placeholder="Acción (ej. prestamo)">
+  <input type="date" name="desde" value="{{ desde }}" aria-label="Desde">
+  <input type="date" name="hasta" value="{{ hasta }}" aria-label="Hasta">
+  <button class="boton boton-primario" type="submit">Filtrar</button>
+  <a class="boton boton-suave" href="{{ url_for('auditoria') }}">Limpiar</a>
+</form>
+
+<section class="tarjeta">
+  {% if filas %}
+  <div class="tabla-envoltura">
+    <table class="tabla tabla-compacta">
+      <thead><tr><th>Fecha</th><th>Usuario</th><th>Sede</th><th>Acción</th><th>Entidad</th><th>Detalle</th></tr></thead>
+      <tbody>
+        {% for f in filas %}
+        <tr>
+          <td>{{ f.creado_en|hora }}</td>
+          <td>{{ f.usuario or '—' }}{% if f.usuario_nombre %}<br><small>{{ f.usuario_nombre }}</small>{% endif %}</td>
+          <td>{{ f.sede or '—' }}</td>
+          <td><span class="chip">{{ f.accion }}</span></td>
+          <td>{{ f.entidad or '—' }}{% if f.entidad_id %} #{{ f.entidad_id }}{% endif %}</td>
+          <td>{{ f.detalle or '—' }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if paginas > 1 %}
+  <nav class="paginacion">
+    {% if pagina > 1 %}<a class="boton boton-suave" href="{{ url_for('auditoria', usuario=usuario, accion=accion, desde=desde, hasta=hasta, pagina=pagina-1) }}">← Anterior</a>{% endif %}
+    <span>Página {{ pagina }} de {{ paginas }}</span>
+    {% if pagina < paginas %}<a class="boton boton-suave" href="{{ url_for('auditoria', usuario=usuario, accion=accion, desde=desde, hasta=hasta, pagina=pagina+1) }}">Siguiente →</a>{% endif %}
+  </nav>
+  {% endif %}
+  {% else %}
+  <p class="vacio">No hay registros de auditoría con esos filtros.</p>
+  {% endif %}
+</section>
+{% endblock %}

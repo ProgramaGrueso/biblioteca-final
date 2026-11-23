@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block titulo %}Panel general · Biblioteca Universitaria{% endblock %}
+{% block contenido %}
+<div class="encabezado-pagina">
+  <div>
+    <h1>Panel general</h1>
+    <p class="subtitulo">Resumen operativo de {{ sede_activa.nombre if sede_activa }} · {{ resumen.get('libros', 0) }} títulos en esta sede</p>
+  </div>
+  <span class="sello">{{ usuario.rol }}</span>
+</div>
+
+{% if not resumen %}
+<div class="aviso aviso-error">No hay una sede activa asignada a tu usuario. Contacta al administrador.</div>
+{% else %}
+<div class="rejilla-kpi">
+  <div class="kpi"><span class="kpi-numero">{{ resumen.get('libros', 0) }}</span><span class="kpi-texto">Títulos</span></div>
+  <div class="kpi"><span class="kpi-numero">{{ resumen.get('ejemplares', 0) }}</span><span class="kpi-texto">Ejemplares</span></div>
+  <div class="kpi kpi-verde"><span class="kpi-numero">{{ resumen.get('disponibles', 0) }}</span><span class="kpi-texto">Disponibles</span></div>
+  <div class="kpi kpi-azul"><span class="kpi-numero">{{ resumen.get('prestados', 0) }}</span><span class="kpi-texto">En préstamo</span></div>
+  <div class="kpi"><span class="kpi-numero">{{ resumen.get('socios', 0) }}</span><span class="kpi-texto">Socios activos</span></div>
+  <div class="kpi"><span class="kpi-numero">{{ resumen.get('prestamos_activos', 0) }}</span><span class="kpi-texto">Préstamos activos</span></div>
+  <div class="kpi kpi-rojo"><span class="kpi-numero">{{ resumen.get('vencidos', 0) }}</span><span class="kpi-texto">Vencidos</span></div>
+</div>
+
+<div class="dos-columnas">
+  <section class="tarjeta">
+    <div class="tarjeta-cabecera">
+      <h2>Préstamos vencidos</h2>
+      <a class="enlace" href="{{ url_for('prestamos') }}">Ver préstamos</a>
+    </div>
+    {% if vencidos %}
+    <div class="tabla-envoltura">
+      <table class="tabla">
+        <thead><tr><th>Socio</th><th>Libro</th><th>Vence</th><th>Atraso</th></tr></thead>
+        <tbody>
+          {% for p in vencidos %}
+          <tr>
+            <td><strong>{{ p.socio }}</strong><br><small>{{ p.socio_codigo }}</small></td>
+            <td>{{ p.titulo }}</td>
+            <td>{{ p.fecha_vencimiento|fecha }}</td>
+            <td><span class="insignia insignia-roja">{{ p.dias_atraso }} días</span></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="vacio">No hay préstamos vencidos en esta sede. Excelente.</p>
+    {% endif %}
+  </section>
+
+  <section class="tarjeta">
+    <div class="tarjeta-cabecera">
+      <h2>Últimos movimientos</h2>
+      <span class="nota">{{ movimientos|length }} recientes</span>
+    </div>
+    {% if movimientos %}
+    <ul class="lista-movimientos">
+      {% for m in movimientos %}
+      <li>
+        <span class="punto {{ 'punto-verde' if m.fecha_devolucion else 'punto-azul' }}"></span>
+        <div>
+          <strong>{{ m.titulo }}</strong>
+          <small>{{ m.socio }} · {{ m.fecha_prestamo|fecha }}{% if m.fecha_devolucion %} · devuelto {{ m.fecha_devolucion|fecha }}{% endif %}</small>
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="vacio">Aún no hay movimientos registrados en esta sede.</p>
+    {% endif %}
+  </section>
+</div>
+{% endif %}
+{% endblock %}

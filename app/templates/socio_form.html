@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block titulo %}{{ 'Editar socio' if socio else 'Nuevo socio' }} · Biblioteca Universitaria{% endblock %}
+{% block contenido %}
+<nav class="migas"><a href="{{ url_for('socios') }}">Socios</a> / <span>{{ 'Editar' if socio else 'Nuevo' }}</span></nav>
+<div class="encabezado-pagina">
+  <div>
+    <h1>{{ 'Editar socio' if socio else 'Nuevo socio' }}</h1>
+    <p class="subtitulo">{{ socio.nombre if socio else 'Registro de lector en ' ~ (sede_activa.nombre if sede_activa) }}</p>
+  </div>
+</div>
+
+<section class="tarjeta tarjeta-angosta">
+  <form method="post" class="formulario">
+    <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+    <div class="form-fila">
+      <div class="campo">
+        <label for="codigo">Código de socio *</label>
+        <input id="codigo" name="codigo" type="text" required value="{{ socio.codigo if socio else '' }}" placeholder="ej. S0001">
+      </div>
+      <div class="campo">
+        <label for="dni">DNI *</label>
+        <input id="dni" name="dni" type="text" required value="{{ socio.dni if socio else '' }}" placeholder="8 dígitos">
+      </div>
+    </div>
+    <div class="campo">
+      <label for="nombre">Nombre completo *</label>
+      <input id="nombre" name="nombre" type="text" required value="{{ socio.nombre if socio else '' }}">
+    </div>
+    <div class="form-fila">
+      <div class="campo">
+        <label for="correo">Correo</label>
+        <input id="correo" name="correo" type="email" value="{{ socio.correo if socio and socio.correo else '' }}">
+      </div>
+      <div class="campo">
+        <label for="carrera">Carrera *</label>
+        <input id="carrera" name="carrera" type="text" required value="{{ socio.carrera if socio else '' }}" placeholder="ej. Ingeniería de Sistemas">
+      </div>
+    </div>
+    <div class="form-fila">
+      <div class="campo">
+        <label for="tipo">Tipo</label>
+        <select id="tipo" name="tipo">
+          <option value="estudiante" {{ 'selected' if not socio or socio.tipo == 'estudiante' }}>Estudiante</option>
+          <option value="docente" {{ 'selected' if socio and socio.tipo == 'docente' }}>Docente</option>
+        </select>
+      </div>
+      <div class="campo">
+        <label for="activo">Estado</label>
+        <select id="activo" name="activo">
+          <option value="1" {{ 'selected' if not socio or socio.activo }}>Activo</option>
+          <option value="0" {{ 'selected' if socio and not socio.activo }}>Inactivo</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-acciones">
+      <button class="boton boton-primario" type="submit">Guardar</button>
+      <a class="boton boton-suave" href="{{ url_for('socio_detalle', socio_id=socio.id) if socio else url_for('socios') }}">Cancelar</a>
+    </div>
+    <p class="nota">El socio queda asignado a la sede activa ({{ sede_activa.nombre if sede_activa }}).</p>
+  </form>
+</section>
+{% endblock %}

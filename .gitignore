@@ -6,3 +6,4 @@ data/ia_cache/
 data/.pip*
 data/.pull.log
 data/agentes/
+data/.secret_key

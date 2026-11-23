@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block titulo %}Socios · Biblioteca Universitaria{% endblock %}
+{% block contenido %}
+<div class="encabezado-pagina">
+  <div>
+    <h1>Socios</h1>
+    <p class="subtitulo">Lectores registrados en {{ sede_activa.nombre if sede_activa }}</p>
+  </div>
+  <div class="acciones">
+    {% if tiene('socio.editar') %}
+    <a class="boton boton-primario" href="{{ url_for('socio_nuevo') }}">+ Nuevo socio</a>
+    {% endif %}
+  </div>
+</div>
+
+<form class="buscador compacto" method="get" action="{{ url_for('socios') }}">
+  <div class="buscador-campo">
+    <input type="search" name="q" value="{{ texto }}" placeholder="Buscar por nombre, código o DNI…" aria-label="Buscar socios">
+  </div>
+  <button class="boton boton-primario" type="submit">Buscar</button>
+</form>
+
+<section class="tarjeta">
+  <div class="tarjeta-cabecera">
+    <h2>Listado</h2>
+    <span class="nota">{{ socios|length }} socio{{ 's' if socios|length != 1 }}</span>
+  </div>
+  {% if socios %}
+  <div class="tabla-envoltura">
+    <table class="tabla">
+      <thead><tr><th>Código</th><th>Nombre</th><th>DNI</th><th>Carrera</th><th>Tipo</th><th>Préstamos</th><th>Estado</th><th></th></tr></thead>
+      <tbody>
+        {% for s in socios %}
+        <tr>
+          <td><strong>{{ s.codigo }}</strong></td>
+          <td>{{ s.nombre }}<br><small>{{ s.correo or '' }}</small></td>
+          <td>{{ s.dni }}</td>
+          <td>{{ s.carrera }}</td>
+          <td><span class="chip">{{ s.tipo }}</span></td>
+          <td>
+            {% if s.activos and s.activos >= 3 %}
+            <span class="insignia insignia-roja">{{ s.activos }} / 3</span>
+            {% else %}
+            <span class="insignia insignia-azul">{{ s.activos or 0 }} / 3</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if s.activo %}<span class="insignia insignia-verde">activo</span>
+            {% else %}<span class="insignia insignia-gris">inactivo</span>{% endif %}
+          </td>
+          <td class="celda-acciones">
+            <a class="enlace" href="{{ url_for('socio_detalle', socio_id=s.id) }}">Ver ficha</a>
+            {% if tiene('socio.editar') %}
+            <a class="enlace" href="{{ url_for('socio_editar', socio_id=s.id) }}">Editar</a>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="vacio">No hay socios registrados{% if texto %} para «{{ texto }}»{% endif %} en esta sede.</p>
+  {% endif %}
+</section>
+{% endblock %}

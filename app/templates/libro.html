@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+{% from "_macros.html" import tarjeta_libro %}
+{% block titulo %}{{ libro.titulo }} · Biblioteca Universitaria{% endblock %}
+{% block contenido %}
+<nav class="migas"><a href="{{ url_for('catalogo') }}">Catálogo</a> / <span>{{ libro.titulo }}</span></nav>
+
+<div class="ficha-libro">
+  <div class="ficha-portada">
+    {% if libro.portada_url %}
+    <img src="{{ libro.portada_url }}" alt="Portada de {{ libro.titulo }}"
+         onerror="this.style.display='none'; this.parentElement.classList.add('sin-imagen');">
+    {% else %}
+    <span class="portada-vacia grande">📚</span>
+    {% endif %}
+  </div>
+  <div class="ficha-datos">
+    <div class="ficha-cabecera">
+      <div>
+        <h1>{{ libro.titulo }}</h1>
+        {% if libro.subtitulo %}<p class="subtitulo">{{ libro.subtitulo }}</p>{% endif %}
+        <p class="ficha-autor">{{ libro.autores or 'Autor no registrado' }}</p>
+      </div>
+      {% if libro.disponibles and libro.disponibles > 0 %}
+      <span class="insignia insignia-verde insignia-grande">{{ libro.disponibles }} de {{ libro.ejemplares }} disponibles</span>
+      {% else %}
+      <span class="insignia insignia-gris insignia-grande">Sin ejemplares disponibles</span>
+      {% endif %}
+    </div>
+
+    <dl class="datos-grid">
+      <div><dt>Área</dt><dd>{{ libro.area or '—' }}</dd></div>
+      <div><dt>Año</dt><dd>{{ libro.anio_primera_edicion or '—' }}</dd></div>
+      <div><dt>Editorial</dt><dd>{{ libro.editorial or '—' }}</dd></div>
+      <div><dt>ISBN</dt><dd>{{ libro.isbn or '—' }}</dd></div>
+      <div><dt>Idioma</dt><dd>{{ libro.idioma or '—' }}</dd></div>
+      <div><dt>Páginas</dt><dd>{{ libro.paginas or '—' }}</dd></div>
+    </dl>
+
+    {% if libro.materias %}
+    <div class="materias">
+      {% for materia in libro.materias.split(';')[:12] %}
+      <span class="chip">{{ materia.strip() }}</span>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    {% if tiene('prestamo.registrar') %}
+      {% set prestables = ejemplares|selectattr('estado', 'equalto', 'disponible')|list %}
+      {% if prestables %}
+      <form class="form-prestamo" method="post" action="{{ url_for('prestamo_registrar') }}">
+        <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+        <input type="hidden" name="volver" value="{{ request.path }}">
+        <h3>Prestar este libro</h3>
+        <div class="form-fila">
+          <div class="campo">
+            <label for="socio_id">Socio</label>
+            <select id="socio_id" name="socio_id" required>
+              <option value="">Selecciona un socio…</option>
+              {% for s in socios %}
+              <option value="{{ s.id }}">{{ s.nombre }} ({{ s.codigo }}) · {{ s.carrera }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="campo">
+            <label for="ejemplar_id">Ejemplar</label>
+            <select id="ejemplar_id" name="ejemplar_id" required>
+              {% for e in prestables %}
+              <option value="{{ e.id }}">{{ e.codigo }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <button class="boton boton-primario" type="submit">Registrar préstamo</button>
+        </div>
+        <p class="nota">Plazo de 7 días · máximo 3 préstamos activos por socio.</p>
+      </form>
+      {% else %}
+      <p class="aviso aviso-info">No hay ejemplares disponibles en {{ sede_activa.nombre }} para prestar.</p>
+      {% endif %}
+    {% endif %}
+  </div>
+</div>
+
+<section class="tarjeta">
+  <div class="tarjeta-cabecera">
+    <h2>Ejemplares en {{ sede_activa.nombre }}</h2>
+    <span class="nota">{{ ejemplares|length }} ejemplares</span>
+  </div>
+  {% if ejemplares %}
+  <div class="tabla-envoltura">
+    <table class="tabla">
+      <thead><tr><th>Código</th><th>Estado</th><th>Sede</th><th>Acción</th></tr></thead>
+      <tbody>
+        {% for e in ejemplares %}
+        <tr>
+          <td><strong>{{ e.codigo }}</strong></td>
+          <td><span class="insignia {{ 'insignia-verde' if e.estado == 'disponible' else ('insignia-azul' if e.estado == 'prestado' else 'insignia-gris') }}">{{ e.estado|replace('_', ' ') }}</span></td>
+          <td>{{ e.sede }}</td>
+          <td>
+            {% if e.estado == 'prestado' %}
+              <span class="nota">En préstamo</span>
+            {% else %}
+              <span class="nota">—</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="vacio">Esta sede no tiene ejemplares registrados del título.</p>
+  {% endif %}
+</section>
+
+{% if similares %}
+<section class="seccion-recomendados">
+  <h2>Libros similares</h2>
+  <p class="subtitulo">Sugerencias del recomendador por contenido del título.</p>
+  <div class="rejilla-libros compacta">
+    {% for l in similares %}{{ tarjeta_libro(l, mostrar_score=true) }}{% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{% if tambien %}
+<section class="seccion-recomendados">
+  <h2>También lo prestaron</h2>
+  <p class="subtitulo">Basado en el historial de préstamos de los lectores.</p>
+  <div class="rejilla-libros compacta">
+    {% for l in tambien %}{{ tarjeta_libro(l, mostrar_score=true) }}{% endfor %}
+  </div>
+</section>
+{% endif %}
+{% endblock %}
