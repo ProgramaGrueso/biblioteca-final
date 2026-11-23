@@ -1,41 +1,46 @@
-PRAGMA foreign_keys = ON;
-
+-- SQL Server (T-SQL). Se ejecuta dentro de la base biblioteca_final (la crea scripts/construir_bd.py).
 CREATE TABLE sedes (
-    id INTEGER PRIMARY KEY, nombre TEXT NOT NULL UNIQUE, direccion TEXT, activa INTEGER NOT NULL DEFAULT 1);
+    id INT IDENTITY(1,1) PRIMARY KEY, nombre NVARCHAR(100) NOT NULL UNIQUE, direccion NVARCHAR(200) NULL,
+    activa BIT NOT NULL DEFAULT 1);
 CREATE TABLE roles (
-    id INTEGER PRIMARY KEY, nombre TEXT NOT NULL UNIQUE, descripcion TEXT);
+    id INT IDENTITY(1,1) PRIMARY KEY, nombre NVARCHAR(50) NOT NULL UNIQUE, descripcion NVARCHAR(200) NULL);
 CREATE TABLE permisos (
-    id INTEGER PRIMARY KEY, codigo TEXT NOT NULL UNIQUE, descripcion TEXT);
+    id INT IDENTITY(1,1) PRIMARY KEY, codigo NVARCHAR(50) NOT NULL UNIQUE, descripcion NVARCHAR(200) NULL);
 CREATE TABLE rol_permiso (
-    rol_id INTEGER NOT NULL REFERENCES roles(id), permiso_id INTEGER NOT NULL REFERENCES permisos(id),
+    rol_id INT NOT NULL REFERENCES roles(id), permiso_id INT NOT NULL REFERENCES permisos(id),
     PRIMARY KEY (rol_id, permiso_id));
 CREATE TABLE usuarios (
-    id INTEGER PRIMARY KEY, usuario TEXT NOT NULL UNIQUE, nombre TEXT NOT NULL, clave_hash TEXT NOT NULL,
-    rol_id INTEGER NOT NULL REFERENCES roles(id), activo INTEGER NOT NULL DEFAULT 1,
-    creado_en TEXT NOT NULL DEFAULT (datetime('now')));
+    id INT IDENTITY(1,1) PRIMARY KEY, usuario NVARCHAR(50) NOT NULL UNIQUE, nombre NVARCHAR(100) NOT NULL,
+    clave_hash NVARCHAR(255) NOT NULL, rol_id INT NOT NULL REFERENCES roles(id), activo BIT NOT NULL DEFAULT 1,
+    creado_en DATETIME2 NOT NULL DEFAULT SYSDATETIME());
 CREATE TABLE usuario_sede (
-    usuario_id INTEGER NOT NULL REFERENCES usuarios(id), sede_id INTEGER NOT NULL REFERENCES sedes(id),
+    usuario_id INT NOT NULL REFERENCES usuarios(id), sede_id INT NOT NULL REFERENCES sedes(id),
     PRIMARY KEY (usuario_id, sede_id));
 
 CREATE TABLE libros (
-    id INTEGER PRIMARY KEY, ol_key TEXT UNIQUE, titulo TEXT NOT NULL, subtitulo TEXT, autores TEXT,
-    anio_primera_edicion INTEGER, editorial TEXT, isbn TEXT, idioma TEXT, materias TEXT, paginas INTEGER,
-    portada_url TEXT, ediciones INTEGER, area TEXT);
+    id INT IDENTITY(1,1) PRIMARY KEY, ol_key NVARCHAR(40) NULL UNIQUE, titulo NVARCHAR(400) NOT NULL,
+    subtitulo NVARCHAR(400) NULL, autores NVARCHAR(500) NULL, anio_primera_edicion INT NULL,
+    editorial NVARCHAR(300) NULL, isbn NVARCHAR(30) NULL, idioma NVARCHAR(200) NULL, materias NVARCHAR(MAX) NULL,
+    paginas INT NULL, portada_url NVARCHAR(300) NULL, ediciones INT NULL, area NVARCHAR(100) NULL);
 CREATE TABLE ejemplares (
-    id INTEGER PRIMARY KEY, libro_id INTEGER NOT NULL REFERENCES libros(id), sede_id INTEGER NOT NULL REFERENCES sedes(id),
-    codigo TEXT NOT NULL UNIQUE,
-    estado TEXT NOT NULL DEFAULT 'disponible' CHECK (estado IN ('disponible','prestado','reservado','en_reparacion','baja')));
+    id INT IDENTITY(1,1) PRIMARY KEY, libro_id INT NOT NULL REFERENCES libros(id), sede_id INT NOT NULL REFERENCES sedes(id),
+    codigo NVARCHAR(30) NOT NULL UNIQUE,
+    estado NVARCHAR(20) NOT NULL DEFAULT 'disponible'
+        CHECK (estado IN ('disponible','prestado','reservado','en_reparacion','baja')));
 CREATE TABLE socios (
-    id INTEGER PRIMARY KEY, codigo TEXT NOT NULL UNIQUE, nombre TEXT NOT NULL, dni TEXT NOT NULL UNIQUE, correo TEXT,
-    carrera TEXT NOT NULL, tipo TEXT NOT NULL CHECK (tipo IN ('estudiante','docente')),
-    sede_id INTEGER NOT NULL REFERENCES sedes(id), activo INTEGER NOT NULL DEFAULT 1);
+    id INT IDENTITY(1,1) PRIMARY KEY, codigo NVARCHAR(20) NOT NULL UNIQUE, nombre NVARCHAR(120) NOT NULL,
+    dni NVARCHAR(15) NOT NULL UNIQUE, correo NVARCHAR(120) NULL, carrera NVARCHAR(100) NOT NULL,
+    tipo NVARCHAR(12) NOT NULL CHECK (tipo IN ('estudiante','docente')),
+    sede_id INT NOT NULL REFERENCES sedes(id), activo BIT NOT NULL DEFAULT 1);
 CREATE TABLE prestamos (
-    id INTEGER PRIMARY KEY, ejemplar_id INTEGER NOT NULL REFERENCES ejemplares(id), socio_id INTEGER NOT NULL REFERENCES socios(id),
-    usuario_id INTEGER REFERENCES usuarios(id), sede_id INTEGER NOT NULL REFERENCES sedes(id),
-    fecha_prestamo TEXT NOT NULL, fecha_vencimiento TEXT NOT NULL, fecha_devolucion TEXT);
+    id INT IDENTITY(1,1) PRIMARY KEY, ejemplar_id INT NOT NULL REFERENCES ejemplares(id),
+    socio_id INT NOT NULL REFERENCES socios(id), usuario_id INT NULL REFERENCES usuarios(id),
+    sede_id INT NOT NULL REFERENCES sedes(id), fecha_prestamo DATE NOT NULL, fecha_vencimiento DATE NOT NULL,
+    fecha_devolucion DATE NULL);
 CREATE TABLE auditoria (
-    id INTEGER PRIMARY KEY, usuario_id INTEGER REFERENCES usuarios(id), sede_id INTEGER REFERENCES sedes(id),
-    accion TEXT NOT NULL, entidad TEXT, entidad_id INTEGER, detalle TEXT, creado_en TEXT NOT NULL DEFAULT (datetime('now')));
+    id INT IDENTITY(1,1) PRIMARY KEY, usuario_id INT NULL REFERENCES usuarios(id), sede_id INT NULL REFERENCES sedes(id),
+    accion NVARCHAR(60) NOT NULL, entidad NVARCHAR(60) NULL, entidad_id INT NULL, detalle NVARCHAR(500) NULL,
+    creado_en DATETIME2 NOT NULL DEFAULT SYSDATETIME());
 
 CREATE UNIQUE INDEX ux_prestamo_activo ON prestamos(ejemplar_id) WHERE fecha_devolucion IS NULL;
 CREATE INDEX ix_prestamos_socio ON prestamos(socio_id);
