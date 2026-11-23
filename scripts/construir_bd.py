@@ -68,7 +68,7 @@ REGLAS_AREA = [
                                "logístic", "logistic", "operaciones",
                                "operations research", "procesos", "ingenier",
                                "engineering", "mecánic", "mechanic", "electric"]),
-    ("Administración", ["administrac", "management", "business", "empresa",
+    ("Administración", ["administrac", "management", "business", "empresa", "economía", "economics", "economic",
                         "negocio", "organizacion", "organizational", "liderazgo",
                         "leadership", "emprendimiento"]),
     ("Contabilidad", ["contabilidad", "contabilid", "accounting", "auditoría",
@@ -86,6 +86,19 @@ REGLAS_AREA = [
 
 CARRERAS = [area for area, _ in REGLAS_AREA]
 
+# Áreas generales (no son carreras): ordenan el resto del catálogo en vez de dejarlo como "General".
+REGLAS_GENERALES = [
+    ("Ciencias Básicas", ["science", "ciencia", "mathematic", "matemátic", "physics", "física", "físic", "biolog",
+                          "chemistry", "química", "quimic", "astronom", "geolog", "ecolog", "natural"]),
+    ("Literatura", ["fiction", "ficción", "novel", "poetry", "poesía", "poema", "drama", "teatro", "literatur",
+                    "cuento", "short stories", "ensayo", "essay", "biograph", "biografía", "narrativ", "romance"]),
+    ("Historia y Humanidades", ["history", "historia", "philosoph", "filosof", "antropolog", "anthropolog", "civiliz",
+                                "antiquit", "sociolog", "religion", "religión", "cultura", "culture", "geograph",
+                                "geografía", "indians", "mythology", "mitolog", "politic", "política"]),
+    ("Arte y Música", ["music", "música", "musica", "art ", "arte", "exhibition", "museo", "museum", "painting",
+                       "pintura", "photograph", "fotograf", "dance", "danza"]),
+]
+
 
 def derivar_area(materias):
     """Devuelve el área académica del libro a partir de sus materias (o 'General')."""
@@ -93,7 +106,7 @@ def derivar_area(materias):
     if not texto:
         return "General"
     tokens = re.findall(r"[a-záéíóúüñ]+", texto)
-    for area, palabras in REGLAS_AREA:
+    for area, palabras in REGLAS_AREA + REGLAS_GENERALES:
         for palabra in palabras:
             if " " in palabra:
                 if palabra in texto:

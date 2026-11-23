@@ -31,18 +31,13 @@
       </select>
     </div>
     <div class="campo">
-      <label for="ejemplar_id">Ejemplar disponible</label>
-      <select id="ejemplar_id" name="ejemplar_id" required>
-        <option value="">Selecciona un ejemplar…</option>
-        {% for e in ejemplares %}
-        <option value="{{ e.id }}">{{ e.titulo }} · {{ e.codigo }}</option>
-        {% endfor %}
-      </select>
+      <label for="codigo">Código del ejemplar</label>
+      <input id="codigo" name="codigo" type="text" required placeholder="Escanea o escribe el código (ej. AQ-00001-1)" autocomplete="off">
     </div>
     <button class="boton boton-primario" type="submit">Registrar préstamo</button>
   </form>
-  {% if not socios or not ejemplares %}
-  <p class="nota">Registra socios y verifica que existan ejemplares disponibles en esta sede.</p>
+  {% if not socios %}
+  <p class="nota">Registra socios para poder prestar.</p>
   {% endif %}
 </section>
 {% endif %}

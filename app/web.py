@@ -556,14 +556,20 @@ def create_app():
         vencidos = [p for p in activos if (p.get("dias_atraso") or 0) > 0]
         return render_template("prestamos.html", activos=activos, vencidos=vencidos,
                                socios=_socios_de_sede() if tiene("prestamo.registrar") else [],
-                               ejemplares=_ejemplares_disponibles() if tiene("prestamo.registrar") else [],
                                historial=_historial_reciente())
 
     @app.route("/prestamos/registrar", methods=["POST"])
     @requiere("prestamo.registrar")
     def prestamo_registrar():
         try:
-            ejemplar_id = int(request.form.get("ejemplar_id", "0"))
+            codigo = request.form.get("codigo", "").strip()
+            if codigo:
+                fila = consultar(conexion(), "SELECT id FROM ejemplares WHERE codigo = %s", (codigo,))
+                if not fila:
+                    raise ReglaNegocio(f"No existe el ejemplar con código {codigo}.")
+                ejemplar_id = fila[0]["id"]
+            else:
+                ejemplar_id = int(request.form.get("ejemplar_id", "0"))
             socio_id = int(request.form.get("socio_id", "0"))
             sede = sede_activa()
             u = usuario_actual()
@@ -581,7 +587,7 @@ def create_app():
             conexion().rollback()
             log.exception("Error al registrar préstamo")
             flash("No se pudo registrar el préstamo.", "error")
-        return redirect(request.form.get("volver") or url_for("prestamos"))
+        return redirect(_destino_seguro(request.form.get("volver"), url_for("prestamos")))
 
     @app.route("/prestamos/<int:prestamo_id>/devolver", methods=["POST"])
     @requiere("prestamo.devolver")
@@ -600,7 +606,7 @@ def create_app():
             conexion().rollback()
             log.exception("Error al registrar devolución")
             flash("No se pudo registrar la devolución.", "error")
-        return redirect(request.form.get("volver") or url_for("prestamos"))
+        return redirect(_destino_seguro(request.form.get("volver"), url_for("prestamos")))
 
     # -- Socios -------------------------------------------------------------
     @app.route("/socios")
@@ -941,6 +947,14 @@ def _login_sql(conn, usuario, clave):
                       "WHERE us.usuario_id=%s AND s.activa=1 ORDER BY s.nombre", (u["id"],))
     return {"id": u["id"], "usuario": u["usuario"], "nombre": u["nombre"], "rol": u["rol"],
             "rol_id": u["rol_id"], "permisos": permisos, "sedes": sedes}
+
+
+
+def _destino_seguro(destino, por_defecto):
+    """Solo permite redirigir a rutas internas (evita redirecciones abiertas)."""
+    if destino and destino.startswith("/") and not destino.startswith("//"):
+        return destino
+    return por_defecto
 
 
 def _prestamo_sql(conn, ejemplar_id, socio_id, usuario_id, sede_id):

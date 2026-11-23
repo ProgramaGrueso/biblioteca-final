@@ -37,8 +37,8 @@ PYTHONPATH=. .venv/bin/python -m ia.evaluar --backend tfidf --cache_dir /tmp/ia_
 
 ## Lectura de las cifras
 
-- El híbrido supera al baseline de popularidad en **+72 %** en hit-rate@10
-  con ambos backends (0.388 frente a 0.225).
+- El híbrido supera al baseline de popularidad en hit-rate@10: **+34 %** con
+  embeddings (0.290 frente a 0.217) y **+68 %** con TF-IDF (0.352 frente a 0.210).
 - **Solo contenido rinde poco** en este historial: los préstamos sintéticos
   eligen títulos casi al azar dentro de la carrera, así que el perfil
   temático de un socio no alcanza a predecir su siguiente libro. Es un

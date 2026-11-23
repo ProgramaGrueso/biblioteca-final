@@ -28,20 +28,20 @@ DIAS_HISTORIAL = 180  # últimos 6 meses
 
 # Qué áreas prefiere cada carrera: (principales, secundarias). El resto es ruido.
 PREFERENCIAS = {
-    "Odontología": (["Odontología", "Medicina Humana"], ["Enfermería", "General"]),
-    "Ingeniería de Sistemas": (["Ingeniería de Sistemas"], ["Ingeniería Industrial", "General"]),
-    "Derecho": (["Derecho"], ["Administración", "General"]),
+    "Odontología": (["Odontología", "Medicina Humana"], ["Enfermería", "Ciencias Básicas"]),
+    "Ingeniería de Sistemas": (["Ingeniería de Sistemas"], ["Ingeniería Industrial", "Ciencias Básicas"]),
+    "Derecho": (["Derecho"], ["Administración", "Historia y Humanidades"]),
     "Medicina Humana": (["Medicina Humana", "Enfermería"], ["Odontología", "Psicología"]),
     "Administración": (["Administración", "Marketing"], ["Contabilidad", "Ingeniería Industrial"]),
-    "Psicología": (["Psicología"], ["Educación", "Medicina Humana"]),
-    "Arquitectura": (["Arquitectura"], ["Ingeniería Civil", "General"]),
+    "Psicología": (["Psicología"], ["Educación", "Literatura"]),
+    "Arquitectura": (["Arquitectura"], ["Ingeniería Civil", "Arte y Música"]),
     "Ingeniería Civil": (["Ingeniería Civil", "Arquitectura"], ["Ingeniería Industrial"]),
     "Contabilidad": (["Contabilidad", "Administración"], ["Marketing"]),
     "Educación": (["Educación"], ["Psicología", "Comunicaciones"]),
     "Enfermería": (["Enfermería", "Medicina Humana"], ["Psicología"]),
     "Marketing": (["Marketing"], ["Administración", "Comunicaciones"]),
     "Ingeniería Industrial": (["Ingeniería Industrial", "Administración"], ["Ingeniería de Sistemas"]),
-    "Comunicaciones": (["Comunicaciones", "Marketing"], ["Educación", "General"]),
+    "Comunicaciones": (["Comunicaciones", "Marketing"], ["Educación", "Literatura"]),
 }
 
 
