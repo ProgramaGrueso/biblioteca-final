@@ -1,0 +1,61 @@
+-- Extensión del esquema: renovaciones, reservas de libros, multas y reserva de salas/equipos.
+-- Es idempotente (se puede volver a ejecutar sin borrar nada) y la aplican
+-- scripts/construir_bd.py y scripts/migrar_extension.py. Separador: líneas GO.
+
+IF COL_LENGTH('prestamos', 'renovaciones') IS NULL
+    ALTER TABLE prestamos ADD renovaciones INT NOT NULL CONSTRAINT df_prestamos_renovaciones DEFAULT 0;
+GO
+
+IF OBJECT_ID('reservas', 'U') IS NULL
+CREATE TABLE reservas (
+    id INT IDENTITY(1,1) PRIMARY KEY,
+    libro_id INT NOT NULL REFERENCES libros(id),
+    socio_id INT NOT NULL REFERENCES socios(id),
+    sede_id INT NOT NULL REFERENCES sedes(id),
+    creada_en DATETIME2 NOT NULL DEFAULT SYSDATETIME(),
+    -- pendiente: en cola · lista: ya tiene ejemplar apartado · atendida: se prestó
+    estado NVARCHAR(12) NOT NULL DEFAULT 'pendiente'
+        CHECK (estado IN ('pendiente','lista','atendida','cancelada','vencida')),
+    ejemplar_id INT NULL REFERENCES ejemplares(id),
+    vence_el DATE NULL);
+GO
+
+IF OBJECT_ID('multas', 'U') IS NULL
+CREATE TABLE multas (
+    id INT IDENTITY(1,1) PRIMARY KEY,
+    prestamo_id INT NOT NULL UNIQUE REFERENCES prestamos(id),
+    socio_id INT NOT NULL REFERENCES socios(id),
+    dias INT NOT NULL, monto DECIMAL(8,2) NOT NULL,
+    pagada BIT NOT NULL DEFAULT 0,
+    creada_en DATETIME2 NOT NULL DEFAULT SYSDATETIME(),
+    pagada_en DATETIME2 NULL);
+GO
+
+IF OBJECT_ID('recursos', 'U') IS NULL
+CREATE TABLE recursos (
+    id INT IDENTITY(1,1) PRIMARY KEY,
+    sede_id INT NOT NULL REFERENCES sedes(id),
+    tipo NVARCHAR(12) NOT NULL CHECK (tipo IN ('sala','tablet','computadora')),
+    nombre NVARCHAR(60) NOT NULL,
+    activo BIT NOT NULL DEFAULT 1,
+    CONSTRAINT ux_recurso_nombre UNIQUE (sede_id, nombre));
+GO
+
+IF OBJECT_ID('reservas_recurso', 'U') IS NULL
+CREATE TABLE reservas_recurso (
+    id INT IDENTITY(1,1) PRIMARY KEY,
+    recurso_id INT NOT NULL REFERENCES recursos(id),
+    socio_id INT NOT NULL REFERENCES socios(id),
+    usuario_id INT NULL REFERENCES usuarios(id),
+    inicio DATETIME2 NOT NULL, fin DATETIME2 NOT NULL,
+    estado NVARCHAR(10) NOT NULL DEFAULT 'activa' CHECK (estado IN ('activa','cancelada')),
+    creada_en DATETIME2 NOT NULL DEFAULT SYSDATETIME());
+GO
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'ix_reservas_recurso')
+    CREATE INDEX ix_reservas_recurso ON reservas_recurso(recurso_id, inicio);
+GO
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'ix_reservas_libro')
+    CREATE INDEX ix_reservas_libro ON reservas(libro_id, sede_id, estado);
+GO

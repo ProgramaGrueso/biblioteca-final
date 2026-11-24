@@ -4,15 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block titulo %}Biblioteca Universitaria{% endblock %}</title>
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/favicon.png') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/estilos.css') }}">
 </head>
 <body>
 <div class="layout">
   <aside class="sidebar" id="sidebar">
     <div class="marca">
-      <span class="marca-icono" aria-hidden="true">
-        <svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16.5a1.5 1.5 0 0 1-1.5 1.5H6.5A2.5 2.5 0 0 1 4 18.5v-13Zm2.5-.5a.5.5 0 0 0-.5.5v12.6c.3-.1.7-.1 1-.1H18V5H6.5Z"/><path d="M8 8h7v1.6H8V8Zm0 3.2h7v1.6H8v-1.6Z"/></svg>
-      </span>
+      <img class="marca-logo" src="{{ url_for('static', filename='img/logo.png') }}" alt="Logo de la Biblioteca Universitaria">
       <div>
         <strong>Biblioteca</strong>
         <span>Universitaria</span>
@@ -29,11 +28,25 @@
       {% if tiene('prestamo.ver') %}
       <a href="{{ url_for('prestamos') }}" class="{{ 'activo' if request.endpoint == 'prestamos' }}">Préstamos</a>
       {% endif %}
+      {% if tiene('reserva.ver') %}
+      <a href="{{ url_for('reservas') }}" class="{{ 'activo' if request.endpoint == 'reservas' }}">Reservas de libros</a>
+      <a href="{{ url_for('recursos') }}" class="{{ 'activo' if request.endpoint == 'recursos' }}">Salas y equipos</a>
+      {% endif %}
+      {% if tiene('multa.gestionar') %}
+      <a href="{{ url_for('multas') }}" class="{{ 'activo' if request.endpoint == 'multas' }}">Multas</a>
+      {% endif %}
       {% if tiene('socio.ver') %}
       <a href="{{ url_for('socios') }}" class="{{ 'activo' if request.endpoint in ['socios','socio_detalle','socio_nuevo','socio_editar'] }}">Socios</a>
       {% endif %}
       {% if tiene('ia.usar') %}
       <a href="{{ url_for('asistente') }}" class="{{ 'activo' if request.endpoint == 'asistente' }}">Asistente IA</a>
+      {% endif %}
+
+      {% if tiene('catalogo.ver') %}
+      <p class="menu-titulo">Servicios</p>
+      <a href="{{ url_for('recursos_virtuales') }}" class="{{ 'activo' if request.endpoint == 'recursos_virtuales' }}">Biblioteca virtual</a>
+      <a href="{{ url_for('listas') }}" class="{{ 'activo' if request.endpoint == 'listas' }}">Listas de lectura</a>
+      <a href="{{ url_for('faq') }}" class="{{ 'activo' if request.endpoint == 'faq' }}">Preguntas frecuentes</a>
       {% endif %}
 
       {% if tiene('usuario.admin') or tiene('rol.admin') or tiene('sede.admin') or tiene('auditoria.ver') %}

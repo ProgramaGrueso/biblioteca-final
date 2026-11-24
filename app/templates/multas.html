@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block titulo %}Multas · Biblioteca Universitaria{% endblock %}
+{% block contenido %}
+<div class="encabezado-pagina">
+  <div><h1>Multas</h1><p class="subtitulo">S/ {{ por_dia }} por cada día de atraso · el socio con multas pendientes no puede pedir más libros</p></div>
+  <div class="acciones">
+    <span class="sello {{ 'sello-rojo' if total }}">Pendiente: S/ {{ total }}</span>
+    <a class="boton boton-suave" href="{{ url_for('multas', todas=(0 if ver_todas else 1)) }}">{{ 'Solo pendientes' if ver_todas else 'Ver también las pagadas' }}</a>
+  </div>
+</div>
+<section class="tarjeta">
+  {% if multas %}
+  <div class="tabla-envoltura">
+    <table class="tabla">
+      <thead><tr><th>Socio</th><th>Libro</th><th>Atraso</th><th>Monto</th><th>Estado</th><th></th></tr></thead>
+      <tbody>
+        {% for m in multas %}
+        <tr>
+          <td><a href="{{ url_for('socio_detalle', socio_id=m.socio_id) }}">{{ m.socio }}</a><br><small>{{ m.codigo }}</small></td>
+          <td>{{ m.titulo }}</td><td>{{ m.dias }} día{{ 's' if m.dias != 1 }}</td><td><strong>S/ {{ m.monto }}</strong></td>
+          <td>{% if m.pagada %}<span class="insignia insignia-verde">Pagada {{ m.pagada_en|fecha }}</span>{% else %}<span class="insignia insignia-roja">Pendiente</span>{% endif %}</td>
+          <td>{% if not m.pagada %}<form method="post" action="{{ url_for('multa_cobrar', multa_id=m.id) }}">
+            <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+            <button class="boton boton-primario boton-pequeno" type="submit">Registrar pago</button></form>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}<p class="vacio">No hay multas {{ '' if ver_todas else 'pendientes ' }}en esta sede.</p>{% endif %}
+</section>
+{% endblock %}

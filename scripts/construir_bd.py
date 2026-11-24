@@ -388,6 +388,10 @@ def construir(nombre_db):
         insertar_ejemplares(conn, len(libros), rng)
         insertar_socios(conn, 400, rng)
 
+        print("Aplicando db/extension.sql (reservas, multas, salas y equipos) ...")
+        from scripts.migrar_extension import aplicar
+        print("  ", aplicar(conn))
+
         cur = conn.cursor(as_dict=True)
         cur.execute(
             "SELECT COUNT(*) AS libros, "

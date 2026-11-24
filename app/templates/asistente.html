@@ -26,12 +26,11 @@
   <form class="chat-form" id="form-asistente">
     <input type="hidden" name="_csrf" value="{{ csrf_token }}">
     <div class="chat-controles">
-      <select id="socio-ia" aria-label="Personalizar recomendaciones para un socio">
-        <option value="">Recomendación general</option>
-        {% for s in socios %}
-        <option value="{{ s.id }}">{{ s.nombre }} · {{ s.carrera }}</option>
-        {% endfor %}
-      </select>
+      <div class="campo-autocompletar">
+        <input id="socio-ia-texto" type="text" data-autocompletar data-destino="socio-ia"
+               placeholder="Recomendar para un socio (opcional): escribe su nombre…" aria-label="Personalizar para un socio">
+        <input id="socio-ia" type="hidden" value="">
+      </div>
     </div>
     <div class="chat-entrada">
       <textarea id="pregunta" name="pregunta" rows="1" placeholder="Escribe tu pregunta…" required></textarea>
@@ -42,5 +41,6 @@
 </div>
 {% endblock %}
 {% block scripts %}
+<script src="{{ url_for('static', filename='js/autocompletar.js') }}"></script>
 <script src="{{ url_for('static', filename='js/asistente.js') }}"></script>
 {% endblock %}

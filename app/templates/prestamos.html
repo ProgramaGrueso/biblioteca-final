@@ -22,13 +22,10 @@
     <input type="hidden" name="_csrf" value="{{ csrf_token }}">
     <input type="hidden" name="volver" value="{{ url_for('prestamos') }}">
     <div class="campo">
-      <label for="socio_id">Socio</label>
-      <select id="socio_id" name="socio_id" required>
-        <option value="">Selecciona un socio…</option>
-        {% for s in socios %}
-        <option value="{{ s.id }}">{{ s.nombre }} ({{ s.codigo }}) · {{ s.carrera }}</option>
-        {% endfor %}
-      </select>
+      <label for="socio_texto">Socio</label>
+      <input id="socio_texto" type="text" data-autocompletar data-destino="socio_id" required
+             placeholder="Escribe el nombre o código…" autocomplete="off">
+      <input id="socio_id" name="socio_id" type="hidden">
     </div>
     <div class="campo">
       <label for="codigo">Código del ejemplar</label>
@@ -36,9 +33,6 @@
     </div>
     <button class="boton boton-primario" type="submit">Registrar préstamo</button>
   </form>
-  {% if not socios %}
-  <p class="nota">Registra socios para poder prestar.</p>
-  {% endif %}
 </section>
 {% endif %}
 
@@ -62,16 +56,25 @@
             {% if p.dias_atraso and p.dias_atraso > 0 %}
             <span class="insignia insignia-roja">{{ p.dias_atraso }} días de atraso</span>
             {% else %}
-            <span class="insignia insignia-azul">En plazo</span>
+            <span class="insignia insignia-azul">{{ 'Renovado' if p.renovaciones else 'En plazo' }}</span>
             {% endif %}
           </td>
           <td>
             {% if tiene('prestamo.devolver') %}
+            <div class="acciones-fila">
             <form method="post" action="{{ url_for('prestamo_devolver', prestamo_id=p.id) }}">
               <input type="hidden" name="_csrf" value="{{ csrf_token }}">
               <input type="hidden" name="volver" value="{{ url_for('prestamos') }}">
               <button class="boton boton-suave boton-pequeno" type="submit">Devolver</button>
             </form>
+            {% if tiene('prestamo.registrar') and not (p.dias_atraso and p.dias_atraso > 0) and not p.renovaciones %}
+            <form method="post" action="{{ url_for('prestamo_renovar', prestamo_id=p.id) }}">
+              <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+              <input type="hidden" name="volver" value="{{ url_for('prestamos') }}">
+              <button class="boton boton-suave boton-pequeno" type="submit" title="Extiende 7 días, una sola vez">Renovar</button>
+            </form>
+            {% endif %}
+            </div>
             {% else %}
             <span class="nota">—</span>
             {% endif %}
@@ -144,3 +147,4 @@
   {% endif %}
 </section>
 {% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/autocompletar.js') }}"></script>{% endblock %}

@@ -246,6 +246,54 @@ class TestWeb(unittest.TestCase):
         self.assertTrue(consultar(self.conn, "SELECT 1 AS ok FROM sedes WHERE nombre=%s",
                                   ("Sede Prueba C",)))
 
+    # -- ampliación: autocompletado, reservas, recursos, multas e información ----
+    def test_autocompletado_de_socios(self):
+        self._login("biblio_centro")
+        filas = self.client.get("/api/socios/sugerir?q=j").get_json()
+        self.assertTrue(filas)
+        self.assertLessEqual(len(filas), 8)
+        for f in filas:
+            self.assertTrue(any(p.startswith("j") for p in f["nombre"].lower().split()), f["nombre"])
+        self.assertEqual(self.client.get("/api/socios/sugerir?q=").get_json(), [])
+        self.client.post("/logout", data={"_csrf": self._token("/panel")})
+        self.assertEqual(self.client.get("/api/socios/sugerir?q=j").status_code, 302)  # exige sesión
+
+    def test_pantallas_nuevas(self):
+        self._login("admin")
+        for ruta in ("/reservas", "/recursos", "/multas", "/faq", "/listas", "/recursos-virtuales"):
+            self.assertEqual(self.client.get(ruta).status_code, 200, ruta)
+        html = self.client.get("/prestamos").get_data(as_text=True)
+        self.assertIn('data-autocompletar', html)
+        self.assertIn('img/logo.png', html)
+
+    def test_consulta_ve_reservas_pero_no_multas_ni_reserva(self):
+        self._login("consulta")
+        self.assertEqual(self.client.get("/reservas").status_code, 200)
+        self.assertEqual(self.client.get("/multas").status_code, 403)
+        token = self._token("/reservas")
+        r = self.client.post("/recursos/reservar", data={"_csrf": token, "socio_id": 1, "recurso_id": 1,
+                                                         "dia": "2030-01-01", "hora": "10:00", "minutos": 60})
+        self.assertEqual(r.status_code, 403)
+
+    def test_reservar_sala_desde_la_web(self):
+        self._login("biblio_centro")
+        from datetime import date, timedelta
+        from app.db import consultar
+        socio = consultar(self.conn, "SELECT TOP 1 id FROM socios WHERE sede_id = %s AND activo = 1",
+                          (self.lima_centro,))[0]["id"]
+        sala = consultar(self.conn, "SELECT TOP 1 id FROM recursos WHERE sede_id = %s AND tipo = 'sala'",
+                         (self.lima_centro,))[0]["id"]
+        dia = (date.today() + timedelta(days=2)).isoformat()
+        token = self._token("/recursos")
+        r = self.client.post("/recursos/reservar", data={"_csrf": token, "socio_id": socio, "recurso_id": sala,
+                                                         "dia": dia, "hora": "10:00", "minutos": 60},
+                             follow_redirects=True)
+        self.assertIn("Reserva confirmada", r.get_data(as_text=True))
+        repetida = self.client.post("/recursos/reservar", data={"_csrf": token, "socio_id": socio,
+                                    "recurso_id": sala, "dia": dia, "hora": "10:30", "minutos": 60},
+                                    follow_redirects=True)
+        self.assertIn("ya está reservada", repetida.get_data(as_text=True))
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

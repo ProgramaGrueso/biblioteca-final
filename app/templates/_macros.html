@@ -30,3 +30,10 @@
   </div>
 </article>
 {%- endmacro %}
+
+{% macro banner(imagen, titulo, texto) -%}
+<header class="banner" style="background-image: linear-gradient(90deg, rgba(11,31,56,.88) 0%, rgba(11,31,56,.55) 55%, rgba(11,31,56,.15) 100%), url('{{ url_for('static', filename='img/' ~ imagen) }}');">
+  <h1>{{ titulo }}</h1>
+  <p>{{ texto }}</p>
+</header>
+{%- endmacro %}

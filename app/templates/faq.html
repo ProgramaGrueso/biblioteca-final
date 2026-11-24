@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% from "_macros.html" import banner %}
+{% block titulo %}Preguntas frecuentes · Biblioteca Universitaria{% endblock %}
+{% block contenido %}
+{{ banner('faq.jpg', 'Preguntas frecuentes', 'Reglas de préstamo, reservas, multas y servicios de la biblioteca.') }}
+<section class="tarjeta">
+  {% for pregunta, respuesta in preguntas %}
+  <details class="pregunta"{{ ' open' if loop.first }}>
+    <summary>{{ pregunta }}</summary>
+    <p>{{ respuesta }}</p>
+  </details>
+  {% endfor %}
+</section>
+{% endblock %}

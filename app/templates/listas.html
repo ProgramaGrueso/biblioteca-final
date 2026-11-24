@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% from "_macros.html" import banner %}
+{% block titulo %}Listas de lectura · Biblioteca Universitaria{% endblock %}
+{% block contenido %}
+{{ banner('listas.jpg', 'Listas de lectura', 'Los libros más prestados de cada área académica: lo que más leen los socios.') }}
+<div class="chips-areas">
+  {% for a in areas %}<a class="chip {{ 'chip-activo' if a == area }}" href="{{ url_for('listas', area=a) }}">{{ a }}</a>{% endfor %}
+</div>
+<section class="tarjeta">
+  <div class="tarjeta-cabecera"><h2>{{ area }}</h2><span class="nota">Top {{ libros|length }}</span></div>
+  {% if libros %}
+  <ol class="lista-lecturas">
+    {% for l in libros %}
+    <li><a href="{{ url_for('libro', libro_id=l.id) }}"><strong>{{ l.titulo }}</strong></a>
+      <small>{{ l.autores or 'Autor no registrado' }}</small>
+      <span class="insignia insignia-azul">{{ l.veces }} préstamo{{ 's' if l.veces != 1 }}</span></li>
+    {% endfor %}
+  </ol>
+  {% else %}<p class="vacio">No hay libros en esta área.</p>{% endif %}
+</section>
+{% endblock %}

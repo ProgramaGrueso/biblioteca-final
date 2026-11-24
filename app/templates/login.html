@@ -4,15 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Ingresar · Biblioteca Universitaria</title>
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/favicon.png') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/estilos.css') }}">
 </head>
 <body class="fondo-login">
   <div class="login-panel">
     <section class="login-marca">
       <div class="marca-login">
-        <span class="marca-icono grande" aria-hidden="true">
-          <svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16.5a1.5 1.5 0 0 1-1.5 1.5H6.5A2.5 2.5 0 0 1 4 18.5v-13Zm2.5-.5a.5.5 0 0 0-.5.5v12.6c.3-.1.7-.1 1-.1H18V5H6.5Z"/><path d="M8 8h7v1.6H8V8Zm0 3.2h7v1.6H8v-1.6Z"/></svg>
-        </span>
+        <img class="login-logo" src="{{ url_for('static', filename='img/logo.png') }}" alt="Logo de la Biblioteca Universitaria">
         <h1>Biblioteca<br>Universitaria</h1>
         <p>Gestión de catálogo, préstamos y socios para las sedes de Lima Centro, Lima Norte y Arequipa.</p>
       </div>

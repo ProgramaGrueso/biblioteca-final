@@ -15,7 +15,7 @@
 
 <form class="buscador compacto" method="get" action="{{ url_for('socios') }}">
   <div class="buscador-campo">
-    <input type="search" name="q" value="{{ texto }}" placeholder="Buscar por nombre, código o DNI…" aria-label="Buscar socios">
+    <input type="search" name="q" value="{{ texto }}" data-autocompletar data-ir placeholder="Escribe un nombre: «j» muestra José, Juan…" aria-label="Buscar socios" autocomplete="off">
   </div>
   <button class="boton boton-primario" type="submit">Buscar</button>
 </form>
@@ -64,3 +64,4 @@
   {% endif %}
 </section>
 {% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/autocompletar.js') }}"></script>{% endblock %}

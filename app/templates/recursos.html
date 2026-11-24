@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% from "_macros.html" import banner %}
+{% block titulo %}Salas y equipos · Biblioteca Universitaria{% endblock %}
+{% block contenido %}
+{{ banner('salas.jpg', 'Salas y equipos', 'Reserva salas grupales (hasta 2 h), tablets (hasta 4 h al día) y computadoras (hasta 2 h al día). Atención de 8:00 a 21:00.') }}
+
+{% if tiene('reserva.registrar') %}
+<section class="tarjeta">
+  <div class="tarjeta-cabecera"><h2>Nueva reserva</h2><span class="nota">{{ sede_activa.nombre if sede_activa }}</span></div>
+  <form method="post" action="{{ url_for('recurso_reservar') }}" class="form-fila">
+    <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+    <div class="campo">
+      <label for="socio_texto">Socio</label>
+      <input id="socio_texto" type="text" data-autocompletar data-destino="socio_id" required placeholder="Escribe el nombre o código…" autocomplete="off">
+      <input id="socio_id" name="socio_id" type="hidden">
+    </div>
+    <div class="campo">
+      <label for="recurso_id">Recurso</label>
+      <select id="recurso_id" name="recurso_id" required>
+        {% for g in grupos %}<optgroup label="{{ g.titulo }}">
+          {% for r in g.recursos %}<option value="{{ r.id }}">{{ r.nombre }}</option>{% endfor %}
+        </optgroup>{% endfor %}
+      </select>
+    </div>
+    <div class="campo campo-corto">
+      <label for="dia">Día</label>
+      <input id="dia" name="dia" type="date" value="{{ dia.isoformat() }}" min="{{ hoy.isoformat() }}" required>
+    </div>
+    <div class="campo campo-corto">
+      <label for="hora">Inicio</label>
+      <select id="hora" name="hora">{% for h in horas %}<option>{{ h }}</option>{% endfor %}</select>
+    </div>
+    <div class="campo campo-corto">
+      <label for="minutos">Duración</label>
+      <select id="minutos" name="minutos">
+        <option value="30">30 min</option><option value="60" selected>1 hora</option>
+        <option value="90">1 h 30</option><option value="120">2 horas</option>
+        <option value="180">3 horas</option><option value="240">4 horas</option>
+      </select>
+    </div>
+    <button class="boton boton-primario" type="submit">Reservar</button>
+  </form>
+</section>
+{% endif %}
+
+<form class="buscador compacto" method="get" action="{{ url_for('recursos') }}">
+  <div class="campo campo-corto"><label for="ver_dia">Ver reservas del día</label>
+    <input id="ver_dia" name="dia" type="date" value="{{ dia.isoformat() }}" onchange="this.form.submit()"></div>
+</form>
+
+{% for g in grupos %}
+<section class="tarjeta">
+  <div class="tarjeta-cabecera"><h2>{{ g.titulo }}</h2>
+    <span class="nota">máx. {{ g.limite[0] }} h por reserva · {{ g.limite[1] }} h por socio al día</span></div>
+  <div class="rejilla-recursos">
+    {% for r in g.recursos %}
+    <article class="recurso {{ 'ocupado' if r.reservas }}">
+      <strong>{{ r.nombre }}</strong>
+      {% if r.reservas %}
+        {% for x in r.reservas %}
+        <div class="franja">
+          <span>{{ x.inicio.strftime('%H:%M') }}–{{ x.fin.strftime('%H:%M') }}</span>
+          <small>{{ x.socio }}</small>
+          {% if tiene('reserva.registrar') %}
+          <form method="post" action="{{ url_for('recurso_cancelar', reserva_id=x.id) }}">
+            <input type="hidden" name="_csrf" value="{{ csrf_token }}"><input type="hidden" name="dia" value="{{ dia.isoformat() }}">
+            <button class="enlace-peligro" type="submit" title="Cancelar">×</button>
+          </form>{% endif %}
+        </div>
+        {% endfor %}
+      {% else %}<span class="insignia insignia-verde">Libre todo el día</span>{% endif %}
+    </article>
+    {% endfor %}
+  </div>
+</section>
+{% endfor %}
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/autocompletar.js') }}"></script>{% endblock %}

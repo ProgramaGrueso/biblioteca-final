@@ -53,14 +53,11 @@
         <h3>Prestar este libro</h3>
         <div class="form-fila">
           <div class="campo">
-            <label for="socio_id">Socio</label>
-            <select id="socio_id" name="socio_id" required>
-              <option value="">Selecciona un socio…</option>
-              {% for s in socios %}
-              <option value="{{ s.id }}">{{ s.nombre }} ({{ s.codigo }}) · {{ s.carrera }}</option>
-              {% endfor %}
-            </select>
-          </div>
+      <label for="socio_texto">Socio</label>
+      <input id="socio_texto" type="text" data-autocompletar data-destino="socio_id" required
+             placeholder="Escribe el nombre o código…" autocomplete="off">
+      <input id="socio_id" name="socio_id" type="hidden">
+    </div>
           <div class="campo">
             <label for="ejemplar_id">Ejemplar</label>
             <select id="ejemplar_id" name="ejemplar_id" required>
@@ -74,7 +71,26 @@
         <p class="nota">Plazo de 7 días · máximo 3 préstamos activos por socio.</p>
       </form>
       {% else %}
-      <p class="aviso aviso-info">No hay ejemplares disponibles en {{ sede_activa.nombre }} para prestar.</p>
+      <p class="aviso aviso-info">No hay ejemplares disponibles en {{ sede_activa.nombre }} para prestar.
+        {% if en_cola %}Hay {{ en_cola }} reserva{{ 's' if en_cola != 1 }} en cola.{% endif %}</p>
+      {% if tiene('reserva.registrar') and ejemplares %}
+      <form class="form-prestamo" method="post" action="{{ url_for('reserva_libro') }}">
+        <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+        <input type="hidden" name="volver" value="{{ request.path }}">
+        <input type="hidden" name="libro_id" value="{{ libro.id }}">
+        <h3>Reservar este libro</h3>
+        <div class="form-fila">
+          <div class="campo">
+            <label for="socio_reserva">Socio</label>
+            <input id="socio_reserva" type="text" data-autocompletar data-destino="socio_id_reserva" required
+                   placeholder="Escribe el nombre o código…" autocomplete="off">
+            <input id="socio_id_reserva" name="socio_id" type="hidden">
+          </div>
+          <button class="boton boton-primario" type="submit">Reservar</button>
+        </div>
+        <p class="nota">Cuando devuelvan un ejemplar se aparta para el primero de la cola por 3 días.</p>
+      </form>
+      {% endif %}
       {% endif %}
     {% endif %}
   </div>
@@ -132,3 +148,4 @@
 </section>
 {% endif %}
 {% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/autocompletar.js') }}"></script>{% endblock %}

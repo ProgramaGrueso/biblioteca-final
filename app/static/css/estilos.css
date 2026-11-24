@@ -335,3 +335,57 @@ label { font-size: .8rem; font-weight: 600; color: #334155; display: block; marg
   .chat { max-height: 60vh; }
   .login-formulario { padding: 1.6rem 1.2rem; }
 }
+
+/* ------- Ampliación: logo, banners, autocompletado, reservas, recursos ------- */
+.marca-logo { width: 46px; height: 46px; display: block; flex: none; }
+.login-logo { width: 96px; height: 96px; display: block; }
+.login-marca { background: linear-gradient(150deg, rgba(16,41,74,.93), rgba(29,79,143,.86)), url('../img/hero.jpg') center / cover; }
+
+.banner { background-size: cover; background-position: center; border-radius: var(--radio); padding: 2rem 2rem 1.9rem; margin-bottom: 1.1rem; color: #fff; box-shadow: var(--sombra); min-height: 150px; display: flex; flex-direction: column; justify-content: flex-end; }
+.banner h1 { color: #fff; font-size: 1.9rem; margin: 0 0 .3rem; text-shadow: 0 2px 12px rgba(0,0,0,.35); }
+.banner p { color: #e3ecf8; max-width: 640px; margin: 0; }
+
+.con-sugerencias { position: relative; }
+.sugerencias { position: absolute; z-index: 30; left: 0; right: 0; top: 100%; margin: 4px 0 0; padding: 4px; list-style: none; background: var(--blanco); border: 1px solid var(--borde); border-radius: 10px; box-shadow: 0 14px 34px rgba(15,42,74,.18); max-height: 320px; overflow-y: auto; }
+.sugerencias li { display: flex; flex-direction: column; padding: .5rem .65rem; border-radius: 7px; cursor: pointer; }
+.sugerencias li strong { color: var(--azul-900); font-size: .93rem; }
+.sugerencias li small { font-size: .76rem; }
+.sugerencias li:hover, .sugerencias li.activa { background: #eaf1fb; }
+.sugerencias li.vacia { color: var(--texto-suave); cursor: default; font-size: .86rem; }
+.sugerencias li.vacia:hover { background: none; }
+.campo-autocompletar { position: relative; flex: 1; min-width: 260px; }
+.campo-corto { flex: 0 1 150px; min-width: 130px !important; }
+
+.acciones-fila { display: flex; gap: .4rem; flex-wrap: wrap; }
+.boton-acento { background: var(--acento); color: var(--azul-900); font-weight: 700; display: inline-block; padding: .55rem 1rem; border-radius: 8px; }
+.boton-acento:hover { text-decoration: none; filter: brightness(1.06); }
+
+.rejilla-recursos { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: .7rem; }
+.recurso { border: 1px solid var(--borde); border-radius: 10px; padding: .7rem .8rem; background: #fafcff; display: flex; flex-direction: column; gap: .35rem; }
+.recurso.ocupado { background: #fff8e6; border-color: #f0d68a; }
+.franja { display: flex; align-items: center; gap: .4rem; font-size: .84rem; flex-wrap: wrap; }
+.franja span { font-weight: 700; color: var(--azul-700); }
+.franja form { margin-left: auto; }
+.enlace-peligro { border: 0; background: none; color: var(--rojo); font-size: 1.1rem; cursor: pointer; line-height: 1; padding: 0 .2rem; }
+
+.rejilla-enlaces { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: .8rem; }
+.enlace-recurso { display: flex; flex-direction: column; gap: .3rem; border: 1px solid var(--borde); border-radius: 10px; padding: .85rem 1rem; color: var(--texto); background: #fafcff; transition: box-shadow .15s, transform .15s; }
+.enlace-recurso:hover { text-decoration: none; box-shadow: var(--sombra); transform: translateY(-2px); }
+.enlace-recurso strong { color: var(--azul-600); }
+.enlace-recurso span { font-size: .86rem; color: var(--texto-suave); }
+.tarjeta-imagen { background-size: cover; background-position: center; color: #fff; padding: 2rem; }
+.tarjeta-imagen h2 { color: #fff; font-size: 1.4rem; }
+.tarjeta-imagen p { color: #dbe7f7; max-width: 520px; margin-bottom: 1rem; }
+
+.pregunta { border-bottom: 1px solid var(--borde); padding: .8rem .2rem; }
+.pregunta:last-child { border-bottom: 0; }
+.pregunta summary { cursor: pointer; font-weight: 600; color: var(--azul-900); }
+.pregunta p { color: var(--texto); margin: .6rem 0 .2rem; }
+
+.chips-areas { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: 1rem; }
+.chips-areas .chip { text-decoration: none; }
+.chip-activo { background: var(--azul-600) !important; color: #fff !important; }
+.lista-lecturas { margin: 0; padding-left: 1.4rem; display: flex; flex-direction: column; gap: .75rem; }
+.lista-lecturas li { display: grid; grid-template-columns: 1fr auto; gap: 0 1rem; align-items: center; }
+.lista-lecturas small { grid-column: 1; }
+.lista-lecturas .insignia { grid-column: 2; grid-row: 1 / span 2; }

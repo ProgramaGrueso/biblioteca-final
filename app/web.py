@@ -23,6 +23,8 @@ from flask import (
 )
 
 from app import servicios as svc
+from app import servicios_ext as ext
+from app import web_ext
 from app.db import conectar, consultar, ejecutar
 from app.servicios import ReglaNegocio
 from ia.asistente import Asistente
@@ -220,7 +222,7 @@ def _prestamos(solo_vencidos=False, limite=100):
         return []
     condicion = "AND p.fecha_vencimiento < CAST(GETDATE() AS DATE)" if solo_vencidos else ""
     return consultar(conexion(),
-                     "SELECT p.id, p.fecha_prestamo, p.fecha_vencimiento, p.fecha_devolucion, "
+                     "SELECT p.id, p.fecha_prestamo, p.fecha_vencimiento, p.fecha_devolucion, p.renovaciones, "
                      "       s.nombre AS socio, s.codigo AS socio_codigo, s.carrera, "
                      "       l.titulo, e.codigo AS ejemplar, "
                      "       DATEDIFF(DAY, p.fecha_vencimiento, CAST(GETDATE() AS DATE)) AS dias_atraso "
@@ -492,9 +494,10 @@ def create_app():
             abort(404)
         similares = _enriquecer_recomendaciones(_recomendaciones("similares", libro_id, k=8))
         tambien = _enriquecer_recomendaciones(_recomendaciones("tambien_prestaron", libro_id, k=8))
+        sede = sede_activa()
         return render_template("libro.html", libro=datos, ejemplares=_ejemplares_libro(libro_id),
                                similares=similares, tambien=tambien,
-                               socios=_socios_de_sede() if tiene("prestamo.registrar") else [])
+                               en_cola=ext.reservas_de_libro(conexion(), libro_id, sede["id"]) if sede else 0)
 
     # -- Préstamos ----------------------------------------------------------
     @app.route("/prestamos")
@@ -503,7 +506,6 @@ def create_app():
         activos = _prestamos()
         vencidos = [p for p in activos if (p.get("dias_atraso") or 0) > 0]
         return render_template("prestamos.html", activos=activos, vencidos=vencidos,
-                               socios=_socios_de_sede() if tiene("prestamo.registrar") else [],
                                historial=_historial_reciente())
 
     @app.route("/prestamos/registrar", methods=["POST"])
@@ -523,7 +525,7 @@ def create_app():
             u = usuario_actual()
             if not sede:
                 raise ReglaNegocio("No hay una sede activa seleccionada.")
-            svc.registrar_prestamo(conexion(), ejemplar_id, socio_id, u["id"], sede["id"])
+            ext.prestar(conexion(), ejemplar_id, socio_id, u["id"], sede["id"])
             flash("Préstamo registrado correctamente. Plazo: 7 días.", "ok")
         except ReglaNegocio as exc:
             conexion().rollback()
@@ -539,8 +541,12 @@ def create_app():
     def prestamo_devolver(prestamo_id):
         try:
             u = usuario_actual()
-            svc.registrar_devolucion(conexion(), prestamo_id, u["id"])
-            flash("Devolución registrada. El ejemplar vuelve a estar disponible.", "ok")
+            resultado = ext.devolver(conexion(), prestamo_id, u["id"])
+            flash("Devolución registrada.", "ok")
+            if resultado["multa"]:
+                flash(f"Devolución con atraso: multa de S/ {resultado['multa']} registrada.", "error")
+            if resultado["reserva_para"]:
+                flash(f"El ejemplar quedó apartado para {resultado['reserva_para']} (reserva).", "ok")
         except ReglaNegocio as exc:
             conexion().rollback()
             flash(str(exc), "error")
@@ -599,8 +605,7 @@ def create_app():
     @app.route("/asistente")
     @requiere("ia.usar")
     def asistente():
-        return render_template("asistente.html", ia_disponible=_recomendador() is not None,
-                               socios=_socios_de_sede())
+        return render_template("asistente.html", ia_disponible=_recomendador() is not None)
 
     @app.route("/api/asistente", methods=["POST"])
     @requiere("ia.usar")
@@ -855,6 +860,7 @@ def create_app():
         return render_template("error.html", codigo=500,
                                mensaje="Ocurrió un error inesperado. Intenta nuevamente."), 500
 
+    web_ext.registrar(app, requiere, conexion, sede_activa, usuario_actual, _destino_seguro)
     return app
 
 

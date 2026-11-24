@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% from "_macros.html" import banner %}
+{% block titulo %}Reservas de libros · Biblioteca Universitaria{% endblock %}
+{% block contenido %}
+{{ banner('hero.jpg', 'Reservas de libros', 'Cola de espera de ' ~ (sede_activa.nombre if sede_activa else 'la sede') ~ '. Se reserva desde la ficha del libro cuando no quedan ejemplares disponibles.') }}
+
+<section class="tarjeta">
+  <div class="tarjeta-cabecera"><h2>Reservas activas</h2><span class="nota">{{ reservas|length }} en curso</span></div>
+  {% if reservas %}
+  <div class="tabla-envoltura">
+    <table class="tabla">
+      <thead><tr><th>Libro</th><th>Socio</th><th>Estado</th><th>Retiro hasta</th><th>Acción</th></tr></thead>
+      <tbody>
+        {% for r in reservas %}
+        <tr>
+          <td><a href="{{ url_for('libro', libro_id=r.libro_id) }}"><strong>{{ r.titulo }}</strong></a></td>
+          <td>{{ r.socio }}<br><small>{{ r.codigo }}</small></td>
+          <td>
+            {% if r.estado == 'lista' %}<span class="insignia insignia-verde">Lista para retirar</span><br><small>Ejemplar {{ r.ejemplar }}</small>
+            {% else %}<span class="insignia insignia-azul">En cola</span>{% endif %}
+          </td>
+          <td>{{ r.vence_el|fecha }}</td>
+          <td>
+            {% if tiene('reserva.registrar') %}
+            <form method="post" action="{{ url_for('reserva_cancelar', reserva_id=r.id) }}">
+              <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+              <button class="boton boton-suave boton-pequeno" type="submit">Cancelar</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="vacio">No hay reservas activas en esta sede.</p>
+  {% endif %}
+</section>
+{% endblock %}
