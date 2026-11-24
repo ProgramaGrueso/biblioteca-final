@@ -10,7 +10,8 @@ Cadena de modelos (con reemplazo automático):
   2. ``opencode run --model deepseek/deepseek-flash``
   3. ``opencode-go/deepseek-v4.1-flash``
   4. ``llm-local/qwen3.8-35b-a3b-128k``
-  5. Plantilla determinística.
+  5. Claude (``claude -p``, sin herramientas ni sesión guardada).
+  6. Plantilla determinística.
 """
 
 from __future__ import annotations
@@ -28,6 +29,7 @@ MODELOS_OPENCODE = [
     "opencode-go/deepseek-v4.1-flash",
     "llm-local/qwen3.8-35b-a3b-128k",
 ]
+MODELO_CLAUDE = "claude-haiku"
 ANSI = re.compile(r"\x1b\[[0-9;?()]*[A-Za-z]")
 
 
@@ -139,6 +141,22 @@ class Asistente:
             raise RuntimeError("respuesta vacía")
         return texto
 
+    def _responder_claude(self, prompt, restante):
+        """Último respaldo antes de la plantilla: Claude sin herramientas ni sesión."""
+        limite = max(5, min(self.timeout_modelo, restante))
+        proceso = subprocess.run(
+            ["claude", "-p", "--model", "haiku", "--tools", "",
+             "--no-session-persistence", "--disable-slash-commands"],
+            input=prompt, capture_output=True, text=True, timeout=limite, cwd="/tmp",
+        )
+        if proceso.returncode != 0:
+            raise RuntimeError("claude terminó con código %d: %s" % (
+                proceso.returncode, (proceso.stderr or "")[-200:]))
+        texto = _limpiar(proceso.stdout)
+        if not texto:
+            raise RuntimeError("respuesta vacía")
+        return texto
+
     def _plantilla(self, libros):
         if not libros:
             return ("No encontré libros que coincidan con tu búsqueda en el catálogo. "
@@ -177,6 +195,18 @@ class Asistente:
                 intentos.append("%s: timeout" % modelo)
             except Exception as exc:
                 intentos.append("%s: %s" % (modelo, str(exc)[:120]))
+
+        restante = self.timeout_total - (time.monotonic() - inicio)
+        if restante >= 5:
+            try:
+                texto = self._responder_claude(prompt, restante)
+                return {"texto": texto, "libros": libros, "modelo": MODELO_CLAUDE}
+            except subprocess.TimeoutExpired:
+                intentos.append("claude: timeout")
+            except Exception as exc:
+                intentos.append("claude: %s" % str(exc)[:120])
+        else:
+            intentos.append("claude: sin tiempo")
 
         # Nunca falla: plantilla con los libros recuperados.
         print("[ia] Asistente usó la plantilla; intentos: %s" % "; ".join(intentos),
