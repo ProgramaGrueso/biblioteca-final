@@ -8,10 +8,13 @@ se cae la interfaz.
 Cadena de modelos (con reemplazo automático):
   1. LLM_BASE_URL + LLM_API_KEY (OpenAI-compatible), si están definidas.
   2. ``opencode run --model deepseek/deepseek-flash``
-  3. ``opencode-go/deepseek-v4.1-flash``
-  4. ``llm-local/qwen3.8-35b-a3b-128k``
-  5. Claude (``claude -p``, sin herramientas ni sesión guardada).
+  3. Claude (``claude -p``, sin herramientas ni sesión guardada).
+  4. ``opencode-go/deepseek-v4.1-flash``
+  5. ``llm-local/qwen3.8-35b-a3b-128k``
   6. Plantilla determinística.
+
+Un modelo que falla se aparta 3 minutos (se salta sin esperar su timeout) y
+luego vuelve a su lugar original en la cadena.
 """
 
 from __future__ import annotations
@@ -30,6 +33,8 @@ MODELOS_OPENCODE = [
     "llm-local/qwen3.8-35b-a3b-128k",
 ]
 MODELO_CLAUDE = "claude-haiku"
+ENFRIAMIENTO = 180  # segundos que un modelo fallido queda apartado
+_APARTADOS = {}  # modelo -> instante (monotonic) en que vuelve a la cadena
 ANSI = re.compile(r"\x1b\[[0-9;?()]*[A-Za-z]")
 
 
@@ -183,30 +188,29 @@ class Asistente:
         except Exception as exc:
             intentos.append("api: %s" % exc)
 
-        for modelo in MODELOS_OPENCODE:
+        # Cadena: el original, Claude como segundo y luego el resto. Un modelo que
+        # falla se aparta ENFRIAMIENTO s segundos y después vuelve a la cabeza.
+        cadena = [(m, lambda r, m=m: self._responder_opencode(m, prompt, r))
+                  for m in MODELOS_OPENCODE]
+        cadena.insert(min(1, len(cadena)),
+                      (MODELO_CLAUDE, lambda r: self._responder_claude(prompt, r)))
+        ahora = time.monotonic()
+        activos = [c for c in cadena if _APARTADOS.get(c[0], 0) <= ahora]
+        for nombre, llamar in (activos or cadena):
             restante = self.timeout_total - (time.monotonic() - inicio)
             if restante < 5:
-                intentos.append("%s: sin tiempo" % modelo)
+                intentos.append("%s: sin tiempo" % nombre)
                 break
             try:
-                texto = self._responder_opencode(modelo, prompt, restante)
-                return {"texto": texto, "libros": libros, "modelo": modelo}
+                texto = llamar(restante)
+                _APARTADOS.pop(nombre, None)
+                return {"texto": texto, "libros": libros, "modelo": nombre}
             except subprocess.TimeoutExpired:
-                intentos.append("%s: timeout" % modelo)
+                intentos.append("%s: timeout" % nombre)
+                _APARTADOS[nombre] = time.monotonic() + ENFRIAMIENTO
             except Exception as exc:
-                intentos.append("%s: %s" % (modelo, str(exc)[:120]))
-
-        restante = self.timeout_total - (time.monotonic() - inicio)
-        if restante >= 5:
-            try:
-                texto = self._responder_claude(prompt, restante)
-                return {"texto": texto, "libros": libros, "modelo": MODELO_CLAUDE}
-            except subprocess.TimeoutExpired:
-                intentos.append("claude: timeout")
-            except Exception as exc:
-                intentos.append("claude: %s" % str(exc)[:120])
-        else:
-            intentos.append("claude: sin tiempo")
+                intentos.append("%s: %s" % (nombre, str(exc)[:120]))
+                _APARTADOS[nombre] = time.monotonic() + ENFRIAMIENTO
 
         # Nunca falla: plantilla con los libros recuperados.
         print("[ia] Asistente usó la plantilla; intentos: %s" % "; ".join(intentos),

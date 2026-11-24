@@ -152,12 +152,40 @@ class PruebasRecomendador(unittest.TestCase):
     def test_asistente_cae_a_plantilla(self):
         asistente = Asistente(self.rec)
         with mock.patch.object(Asistente, "_responder_opencode",
+                               side_effect=RuntimeError("sin modelo")), \
+             mock.patch.object(Asistente, "_responder_claude",
                                side_effect=RuntimeError("sin modelo")):
             respuesta = asistente.responder("odontologia", socio_id=1)
         self.assertEqual(set(respuesta), {"texto", "libros", "modelo"})
         self.assertEqual(respuesta["modelo"], "plantilla")
         self.assertTrue(respuesta["libros"])
         self.assertIn("Estos libros", respuesta["texto"])
+
+    def test_rotacion_y_regreso_al_original(self):
+        from ia import asistente as mod
+        mod._APARTADOS.clear()
+        asi = Asistente(self.rec)
+        llamadas = []
+
+        def opencode(_self, modelo, prompt, restante):
+            llamadas.append(modelo)
+            if modelo == mod.MODELOS_OPENCODE[0] and not self.original_ok:
+                raise RuntimeError("caido")
+            return "respuesta " + modelo
+
+        self.original_ok = False
+        with mock.patch.object(Asistente, "_responder_opencode", opencode), \
+             mock.patch.object(Asistente, "_responder_claude", return_value="claude"):
+            r1 = asi.responder("odontologia")      # falla el original, responde Claude
+            llamadas.clear()
+            r2 = asi.responder("odontologia")      # original apartado: ni se intenta
+            self.assertEqual((r1["modelo"], r2["modelo"]), (mod.MODELO_CLAUDE,) * 2)
+            self.assertEqual(llamadas, [])
+            self.original_ok = True
+            mod._APARTADOS[mod.MODELOS_OPENCODE[0]] -= mod.ENFRIAMIENTO + 1  # pasan 3 min
+            r3 = asi.responder("odontologia")
+        self.assertEqual(r3["modelo"], mod.MODELOS_OPENCODE[0])
+        mod._APARTADOS.clear()
 
 
 class PruebasBaseReal(unittest.TestCase):
