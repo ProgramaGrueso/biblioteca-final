@@ -83,7 +83,7 @@ def verificar_login(conn, usuario, clave):
     """Valida usuario/clave y devuelve sus datos, permisos y sedes. Audita el intento."""
     filas = consultar(
         conn,
-        "SELECT u.id, u.usuario, u.nombre, u.clave_hash, u.rol_id, u.activo, "
+        "SELECT u.id, u.usuario, u.nombre, u.clave_hash, u.rol_id, u.activo, u.socio_id, "
         "r.nombre AS rol FROM usuarios u JOIN roles r ON r.id = u.rol_id "
         "WHERE u.usuario = %s",
         (usuario,),
@@ -121,6 +121,7 @@ def verificar_login(conn, usuario, clave):
         "nombre": fila["nombre"],
         "rol": fila["rol"],
         "rol_id": fila["rol_id"],
+        "socio_id": fila["socio_id"],
         "permisos": permisos,
         "sedes": sedes,
     }

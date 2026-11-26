@@ -27,10 +27,12 @@ from flask import (
 )
 
 from app import servicios as svc
+from app import servicios_acceso as acceso
 from app import servicios_ext as ext
 from app import servicios_ops as ops
 from app import web_catalogo
 from app import web_ext
+from app import web_lector
 from app import web_ops
 from app import web_publico
 from app.db import conectar, consultar, ejecutar
@@ -451,20 +453,21 @@ def create_app():
         if u and sede:
             try:
                 sid = sede["id"]
-                if tiene("prestamo.ver"):
+                if tiene("moroso.ver"):
                     badges["vencidos"] = consultar(
                         conexion(),
                         "SELECT COUNT(*) AS n FROM prestamos WHERE sede_id = %s "
                         "AND fecha_devolucion IS NULL AND fecha_vencimiento < CAST(GETDATE() AS DATE)",
                         (sid,),
                     )[0]["n"]
+                if tiene("moroso.ver"):
                     if consultar(conexion(), "SELECT OBJECT_ID('notificaciones', 'U') AS oid")[0]["oid"] is not None:
                         badges["notificaciones"] = consultar(
                             conexion(),
                             "SELECT COUNT(*) AS n FROM notificaciones WHERE sede_id = %s AND estado = 'pendiente'",
                             (sid,),
                         )[0]["n"]
-                if tiene("multa.gestionar"):
+                if tiene("moroso.ver"):
                     badges["multas"] = consultar(
                         conexion(),
                         "SELECT COUNT(*) AS n FROM multas m JOIN prestamos p ON p.id = m.prestamo_id "
@@ -501,7 +504,7 @@ def create_app():
     # -- Autenticación ------------------------------------------------------
     @app.route("/")
     def inicio():
-        return redirect(url_for("panel") if usuario_actual() else url_for("login"))
+        return redirect(_pagina_inicio() if usuario_actual() else url_for("login"))
 
     limitador_login = web_publico.RateLimiter(max_intentos=5, ventana_seg=300)
     limitador_ip = web_publico.RateLimiter(max_intentos=10, ventana_seg=300)
@@ -510,7 +513,7 @@ def create_app():
     @app.route("/login", methods=["GET", "POST"])
     def login():
         if usuario_actual():
-            return redirect(url_for("panel"))
+            return redirect(_pagina_inicio())
         error = None
         if request.method == "POST":
             usuario = (request.form.get("usuario") or "").strip()
@@ -546,6 +549,7 @@ def create_app():
                     "id": datos["id"], "usuario": datos["usuario"],
                     "nombre": datos.get("nombre") or datos["usuario"],
                     "rol": datos.get("rol"), "rol_id": datos.get("rol_id"),
+                    "socio_id": datos.get("socio_id"),
                     "permisos": sorted(datos.get("permisos") or []),
                     "sedes": [{"id": s["id"], "nombre": s["nombre"]} for s in (datos.get("sedes") or [])],
                 }
@@ -556,7 +560,7 @@ def create_app():
                 session["_ultimo_ts"] = ahora
                 destino = _destino_seguro(
                     request.args.get("next") or request.form.get("next"),
-                    url_for("panel"),
+                    _pagina_inicio(),
                 )
                 return redirect(destino)
             limitador_login.registrar_fallo(llave)
@@ -587,7 +591,7 @@ def create_app():
             abort(403, description="No tienes acceso a esa sede.")
         session["sede_id"] = sede_id
         flash("Sede activa actualizada.", "ok")
-        destino = _destino_seguro(request.form.get("volver"), url_for("panel"))
+        destino = _destino_seguro(request.form.get("volver"), _pagina_inicio())
         return redirect(destino)
 
     # -- Panel --------------------------------------------------------------
@@ -596,8 +600,9 @@ def create_app():
     def panel():
         sede = sede_activa()
         stats = ops.estadisticas_panel(conexion(), sede["id"]) if sede else {"por_mes": [], "por_area": [], "por_carrera": []}
+        morosos = tiene("moroso.ver")
         return render_template("panel.html", resumen=_resumen_sede(),
-                               vencidos=_prestamos(solo_vencidos=True, limite=10),
+                               vencidos=_prestamos(solo_vencidos=True, limite=10) if morosos else [],
                                movimientos=_ultimos_movimientos(), stats=stats)
 
     # -- Catálogo -----------------------------------------------------------
@@ -646,14 +651,19 @@ def create_app():
         sede = sede_activa()
         return render_template("libro.html", libro=datos, ejemplares=_ejemplares_libro(libro_id),
                                similares=similares, tambien=tambien,
-                               en_cola=ext.reservas_de_libro(conexion(), libro_id, sede["id"]) if sede else 0)
+                               en_cola=ext.reservas_de_libro(conexion(), libro_id, sede["id"]) if sede else 0,
+                               mi_estado=acceso.estado_libro_lector(
+                                   conexion(), libro_id, usuario_actual()["socio_id"])
+                               if tiene("mi.cuenta") and usuario_actual().get("socio_id") else None)
 
     # -- Préstamos ----------------------------------------------------------
     @app.route("/prestamos")
     @requiere("prestamo.ver")
     def prestamos():
         activos = _prestamos()
-        vencidos = [p for p in activos if (p.get("dias_atraso") or 0) > 0]
+        # La mora es información restringida: sin moroso.ver no se señala ni se cuenta.
+        vencidos = ([p for p in activos if (p.get("dias_atraso") or 0) > 0]
+                    if tiene("moroso.ver") else [])
         return render_template("prestamos.html", activos=activos, vencidos=vencidos,
                                historial=_historial_reciente())
 
@@ -773,6 +783,8 @@ def create_app():
             socio_id = int(datos["socio_id"]) if datos.get("socio_id") else None
         except (TypeError, ValueError):
             socio_id = None
+        if tiene("mi.cuenta") and not tiene("socio.ver"):
+            socio_id = (usuario_actual() or {}).get("socio_id")  # nunca el de otro socio
         sede = sede_activa()
         ia = _asistente()
         if ia is None:
@@ -808,18 +820,21 @@ def create_app():
             clave = request.form.get("clave") or ""
             rol_raw = request.form.get("rol_id", "0")
             sedes_raw = request.form.getlist("sedes")
+            socio_raw = request.form.get("socio_id", "")
             form_usuario = {
                 "usuario": usuario, "nombre": nombre,
                 "rol_id": int(rol_raw) if rol_raw.isdigit() else 0,
                 "sedes": [int(x) for x in sedes_raw if x.isdigit()],
+                "socio_id": int(socio_raw) if socio_raw.isdigit() else None,
             }
             try:
                 rol_id = form_usuario["rol_id"]
                 sedes_ids = form_usuario["sedes"]
-                if not usuario or not nombre or not clave or not rol_id or not sedes_ids:
+                lector = acceso._rol_es_lector(conexion(), rol_id)
+                if not usuario or not nombre or not clave or not rol_id or not (sedes_ids or lector):
                     raise ReglaNegocio("Completa usuario, nombre, clave, rol y al menos una sede.")
-                svc.crear_usuario(conexion(), usuario, nombre, clave, rol_id, sedes_ids,
-                                  (usuario_actual() or {}).get("id"))
+                acceso.crear_cuenta(conexion(), usuario, nombre, clave, rol_id, sedes_ids,
+                                    form_usuario["socio_id"], (usuario_actual() or {}).get("id"))
                 flash(f"Usuario «{usuario}» creado.", "ok")
                 return redirect(url_for("admin_usuarios"))
             except ReglaNegocio as exc:
@@ -831,6 +846,7 @@ def create_app():
                 flash("No se pudo crear el usuario.", "error")
         return render_template("admin_usuarios.html", usuarios=_usuarios(),
                                roles=_roles(), sedes=_sedes_todas(),
+                               roles_lector=_roles_lector(), socios_libres=_socios_sin_cuenta(),
                                form_usuario=form_usuario)
 
     @app.route("/admin/usuarios/<int:usuario_id>/rol", methods=["POST"])
@@ -843,6 +859,8 @@ def create_app():
             rol_id = int(request.form.get("rol_id", "0"))
             if not rol_id:
                 raise ReglaNegocio("Selecciona un rol.")
+            if acceso.es_ultimo_administrador(conexion(), usuario_id):
+                raise ReglaNegocio("Es el único administrador activo: no se le puede cambiar el rol.")
             svc.cambiar_rol(conexion(), usuario_id, rol_id, (usuario_actual() or {}).get("id"))
             flash("Rol actualizado.", "ok")
         except ReglaNegocio as exc:
@@ -892,6 +910,9 @@ def create_app():
             flash("No puedes desactivar tu propio usuario.", "error")
             return redirect(url_for("admin_usuarios"))
         activo = 1 if request.form.get("activo") == "1" else 0
+        if not activo and acceso.es_ultimo_administrador(conexion(), usuario_id):
+            flash("Es el único administrador activo: no se puede desactivar.", "error")
+            return redirect(url_for("admin_usuarios"))
         try:
             ejecutar(conexion(), "UPDATE usuarios SET activo=%s WHERE id=%s", (activo, usuario_id))
             conexion().commit()
@@ -902,6 +923,53 @@ def create_app():
             log.exception("Error al cambiar estado de usuario")
             flash("No se pudo actualizar el usuario.", "error")
         return redirect(url_for("admin_usuarios"))
+
+    def _admin_accion(accion, mensaje, volver):
+        try:
+            accion()
+            flash(mensaje, "ok")
+        except ReglaNegocio as exc:
+            conexion().rollback()
+            flash(str(exc), "error")
+        except Exception:
+            conexion().rollback()
+            log.exception("Error de administración")
+            flash("No se pudo completar la operación.", "error")
+        return redirect(url_for(volver))
+
+    @app.route("/admin/usuarios/<int:usuario_id>/editar", methods=["POST"])
+    @requiere("usuario.admin")
+    def admin_usuario_editar(usuario_id):
+        if (usuario_actual() or {}).get("id") == usuario_id:
+            flash("Tu propia cuenta se cambia desde «Cambiar clave»; no puedes editar tu rol aquí.", "error")
+            return redirect(url_for("admin_usuarios"))
+        f = request.form
+        rol = f.get("rol_id", "")
+        socio = f.get("socio_id", "")
+        return _admin_accion(
+            lambda: acceso.editar_cuenta(
+                conexion(), usuario_id, f.get("nombre", ""), int(rol) if rol.isdigit() else 0,
+                [int(x) for x in f.getlist("sedes") if x.isdigit()],
+                int(socio) if socio.isdigit() else None, (usuario_actual() or {}).get("id")),
+            "Usuario actualizado.", "admin_usuarios")
+
+    @app.route("/admin/usuarios/<int:usuario_id>/clave", methods=["POST"])
+    @requiere("usuario.admin")
+    def admin_usuario_clave(usuario_id):
+        return _admin_accion(
+            lambda: acceso.restablecer_clave(conexion(), usuario_id, request.form.get("clave", ""),
+                                             (usuario_actual() or {}).get("id")),
+            "Clave restablecida.", "admin_usuarios")
+
+    @app.route("/admin/usuarios/<int:usuario_id>/eliminar", methods=["POST"])
+    @requiere("usuario.admin")
+    def admin_usuario_eliminar(usuario_id):
+        if (usuario_actual() or {}).get("id") == usuario_id:
+            flash("No puedes eliminar tu propia cuenta.", "error")
+            return redirect(url_for("admin_usuarios"))
+        return _admin_accion(
+            lambda: acceso.eliminar_usuario(conexion(), usuario_id, (usuario_actual() or {}).get("id")),
+            "Usuario eliminado.", "admin_usuarios")
 
     # -- Administración: roles y permisos ----------------------------------
     @app.route("/admin/roles")
@@ -932,6 +1000,31 @@ def create_app():
             log.exception("Error al actualizar permisos")
             flash("No se pudieron actualizar los permisos.", "error")
         return redirect(url_for("admin_roles"))
+
+    @app.route("/admin/roles/nuevo", methods=["POST"])
+    @requiere("rol.admin")
+    def admin_rol_nuevo():
+        f = request.form
+        return _admin_accion(
+            lambda: acceso.crear_rol(conexion(), f.get("nombre", ""), f.get("descripcion", ""),
+                                     f.getlist("permisos"), (usuario_actual() or {}).get("id")),
+            "Rol creado.", "admin_roles")
+
+    @app.route("/admin/roles/<int:rol_id>/editar", methods=["POST"])
+    @requiere("rol.admin")
+    def admin_rol_editar(rol_id):
+        f = request.form
+        return _admin_accion(
+            lambda: acceso.actualizar_rol(conexion(), rol_id, f.get("nombre", ""),
+                                          f.get("descripcion", ""), (usuario_actual() or {}).get("id")),
+            "Rol actualizado.", "admin_roles")
+
+    @app.route("/admin/roles/<int:rol_id>/eliminar", methods=["POST"])
+    @requiere("rol.admin")
+    def admin_rol_eliminar(rol_id):
+        return _admin_accion(
+            lambda: acceso.eliminar_rol(conexion(), rol_id, (usuario_actual() or {}).get("id")),
+            "Rol eliminado.", "admin_roles")
 
     # -- Administración: sedes ---------------------------------------------
     @app.route("/admin/sedes", methods=["GET", "POST"])
@@ -1042,7 +1135,19 @@ def create_app():
     web_catalogo.registrar(app, requiere, conexion, sede_activa, usuario_actual, _destino_seguro)
     web_publico.registrar(app, requiere, conexion, sede_activa, usuario_actual, _destino_seguro)
     web_ops.registrar(app, requiere, conexion, sede_activa, usuario_actual, _destino_seguro)
+    web_lector.registrar(app, requiere, conexion, sede_activa, usuario_actual, _destino_seguro)
     return app
+
+
+def _pagina_inicio():
+    """Primera pantalla según lo que el rol puede ver (el lector entra a su portal)."""
+    if tiene("reporte.ver"):
+        return url_for("panel")
+    if tiene("mi.cuenta"):
+        return url_for("mi_cuenta")
+    if tiene("catalogo.ver"):
+        return url_for("catalogo")
+    return url_for("login")
 
 
 def _destino_seguro(destino, por_defecto):
@@ -1137,12 +1242,26 @@ def _guardar_socio(socio_id):
 
 def _usuarios():
     return consultar(conexion(),
-                     "SELECT u.id, u.usuario, u.nombre, u.activo, r.id AS rol_id, r.nombre AS rol, "
+                     "SELECT u.id, u.usuario, u.nombre, u.activo, u.socio_id, r.id AS rol_id, r.nombre AS rol, "
                      " (SELECT STRING_AGG(s.nombre, ', ') FROM usuario_sede us "
                      "  JOIN sedes s ON s.id=us.sede_id WHERE us.usuario_id=u.id) AS sedes, "
                      " (SELECT STRING_AGG(CAST(us.sede_id AS VARCHAR(10)), ',') FROM usuario_sede us "
                      "  WHERE us.usuario_id=u.id) AS sedes_ids "
                      "FROM usuarios u JOIN roles r ON r.id=u.rol_id ORDER BY u.usuario")
+
+
+def _roles_lector():
+    """Ids de roles con portal de lector: al elegirlos el alta pide un socio en vez de sedes."""
+    return [r["rol_id"] for r in consultar(
+        conexion(), "SELECT DISTINCT rp.rol_id FROM rol_permiso rp JOIN permisos p ON p.id = rp.permiso_id "
+                    "WHERE p.codigo = 'mi.cuenta'")]
+
+
+def _socios_sin_cuenta():
+    return consultar(
+        conexion(), "SELECT s.id, s.codigo, s.nombre, sd.nombre AS sede FROM socios s "
+                    "JOIN sedes sd ON sd.id = s.sede_id WHERE s.activo = 1 AND NOT EXISTS "
+                    "(SELECT 1 FROM usuarios u WHERE u.socio_id = s.id) ORDER BY s.nombre")
 
 
 def _roles():

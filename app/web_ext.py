@@ -159,7 +159,7 @@ def registrar(app, requiere, conexion, sede_activa, usuario_actual, destino_segu
 
     # -- Multas -------------------------------------------------------------------
     @app.route("/multas")
-    @requiere("multa.gestionar")
+    @requiere("moroso.ver")
     def multas():
         ver_todas = request.args.get("todas") == "1"
         lista = ext.listar_multas(conexion(), _sede_id(), solo_pendientes=not ver_todas)

@@ -392,6 +392,11 @@ def construir(nombre_db):
         from scripts.migrar_extension import aplicar
         print("  ", aplicar(conn))
 
+        print("Aplicando roles y accesos (Encargado de sede, Lector, morosos) ...")
+        from scripts.migrar_acceso import aplicar as aplicar_acceso, cuentas_prueba
+        print("  ", aplicar_acceso(conn))
+        cuentas_prueba(conn)
+
         cur = conn.cursor(as_dict=True)
         cur.execute(
             "SELECT COUNT(*) AS libros, "

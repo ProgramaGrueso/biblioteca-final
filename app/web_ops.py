@@ -19,8 +19,8 @@ from app.servicios import ReglaNegocio
 log = logging.getLogger("biblioteca.web_ops")
 
 _PERMISOS_EXPORT = {
-    "vencidos": "reporte.ver",
-    "multas": "multa.gestionar",
+    "vencidos": "moroso.ver",
+    "multas": "moroso.ver",
     "auditoria": "auditoria.ver",
 }
 
@@ -93,7 +93,7 @@ def registrar(app, requiere, conexion, sede_activa, usuario_actual, destino_segu
         return render_template("comprobante.html", tipo="prestamo", datos=datos)
 
     @app.route("/multas/<int:multa_id>/comprobante")
-    @requiere("multa.gestionar")
+    @requiere("moroso.ver")
     def comprobante_multa(multa_id):
         datos = ops.datos_comprobante_multa(conexion(), multa_id, _sede_id())
         if not datos:
@@ -102,7 +102,7 @@ def registrar(app, requiere, conexion, sede_activa, usuario_actual, destino_segu
 
     # -- Notificaciones ------------------------------------------------------
     @app.route("/notificaciones")
-    @requiere("prestamo.ver")
+    @requiere("moroso.ver")
     def notificaciones():
         ver_todas = request.args.get("todas") == "1"
         lista = ops.listar_notificaciones(conexion(), _sede_id(), solo_pendientes=not ver_todas)
@@ -115,7 +115,7 @@ def registrar(app, requiere, conexion, sede_activa, usuario_actual, destino_segu
         )
 
     @app.route("/notificaciones/generar", methods=["POST"])
-    @requiere("prestamo.registrar")
+    @requiere("moroso.ver")
     def notificaciones_generar():
         try:
             creadas = ops.generar_notificaciones(
