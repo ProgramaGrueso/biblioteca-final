@@ -52,7 +52,8 @@
     if (!texto) return;
     burbuja(texto, 'mensaje-usuario');
     pregunta.value = '';
-    const espera = burbuja('Buscando en el catálogo…', 'mensaje-bot');
+    const espera = burbuja('Buscando en el catálogo', 'mensaje-bot');
+    espera.querySelector('p').classList.add('escribiendo');
     boton.disabled = true;
     try {
       const resp = await fetch('/api/asistente', {
@@ -60,8 +61,16 @@
         headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
         body: JSON.stringify({ pregunta: texto, socio_id: socio.value || null })
       });
-      const datos = await resp.json();
+      const esJson = (resp.headers.get('content-type') || '').includes('application/json');
+      const datos = esJson ? await resp.json() : null;
       espera.closest('.mensaje').remove();
+      if (!resp.ok || !datos) {
+        const msg = (datos && datos.error) || (resp.status === 400
+          ? 'Tu sesión o token de seguridad expiró. Recarga la página e intenta de nuevo.'
+          : 'El asistente devolvió un error (' + resp.status + ').');
+        burbuja(msg, 'mensaje-bot');
+        return;
+      }
       const b = burbuja(datos.texto || datos.error || 'No se obtuvo respuesta.', 'mensaje-bot');
       if (datos.modelo) {
         const m = document.createElement('small');
@@ -85,4 +94,33 @@
       form.requestSubmit();
     }
   });
+
+  // Prompts sugeridos clicables
+  chat.addEventListener('click', function (e) {
+    const chip = e.target.closest('.prompt-chip');
+    if (!chip || boton.disabled) return;
+    pregunta.value = chip.dataset.prompt || chip.textContent;
+    form.requestSubmit();
+  });
+
+  // Quitar socio seleccionado y limpiar chat
+  const btnQuitarSocio = document.getElementById('limpiar-socio-ia');
+  const socioTexto = document.getElementById('socio-ia-texto');
+  if (btnQuitarSocio && socioTexto) {
+    btnQuitarSocio.addEventListener('click', function () {
+      socioTexto.value = '';
+      socio.value = '';
+      socioTexto.setCustomValidity('');
+      socioTexto.focus();
+    });
+  }
+  const btnLimpiarChat = document.getElementById('limpiar-chat-ia');
+  if (btnLimpiarChat) {
+    btnLimpiarChat.addEventListener('click', function () {
+      Array.from(chat.children).forEach(function (nodo) {
+        if (!nodo.dataset || nodo.dataset.bienvenida !== '1') nodo.remove();
+      });
+      pregunta.focus();
+    });
+  }
 })();

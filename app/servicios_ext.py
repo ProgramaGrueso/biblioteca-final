@@ -78,13 +78,20 @@ def listar_multas(conn, sede_id, solo_pendientes=True):
 
 
 def cobrar_multa(conn, multa_id, usuario_id, sede_id):
-    filas = consultar(conn, "SELECT id, pagada, monto FROM multas WHERE id = %s", (multa_id,))
+    filas = consultar(
+        conn,
+        "SELECT m.id, m.pagada, m.monto, p.sede_id "
+        "FROM multas m JOIN prestamos p ON p.id = m.prestamo_id WHERE m.id = %s",
+        (multa_id,),
+    )
     if not filas:
         raise ReglaNegocio("La multa no existe.")
+    if sede_id is not None and filas[0]["sede_id"] != sede_id:
+        raise ReglaNegocio("La multa no pertenece a la sede activa.")
     if filas[0]["pagada"]:
         raise ReglaNegocio("Esa multa ya fue pagada.")
     ejecutar(conn, "UPDATE multas SET pagada = 1, pagada_en = SYSDATETIME() WHERE id = %s", (multa_id,))
-    svc.auditar(conn, usuario_id, sede_id, "multa.cobrar", "multa", multa_id,
+    svc.auditar(conn, usuario_id, filas[0]["sede_id"], "multa.cobrar", "multa", multa_id,
                 f"Multa de S/ {filas[0]['monto']} cobrada")
 
 
@@ -105,23 +112,40 @@ def _generar_multa(conn, prestamo):
 # ---------------------------------------------------------------------------
 def prestar(conn, ejemplar_id, socio_id, usuario_id, sede_id):
     """Presta un ejemplar. Bloquea al socio con multas y respeta ejemplares apartados."""
+    socio = consultar(conn, "SELECT id, sede_id, activo FROM socios WHERE id = %s", (socio_id,))
+    if not socio or not socio[0]["activo"]:
+        raise ReglaNegocio("El socio no existe o está inactivo.")
+    if sede_id is not None and socio[0]["sede_id"] != sede_id:
+        raise ReglaNegocio("El socio no pertenece a la sede seleccionada.")
     n, total = multas_pendientes_socio(conn, socio_id)
     if n:
         raise ReglaNegocio(f"El socio tiene {n} multa(s) pendiente(s) por S/ {total}. "
                            "Debe pagarlas antes de pedir otro libro.")
     apartado = consultar(
-        conn, "SELECT r.id, r.socio_id FROM reservas r "
+        conn, "SELECT r.id, r.socio_id FROM reservas r WITH (UPDLOCK, HOLDLOCK) "
               "WHERE r.ejemplar_id = %s AND r.estado = 'lista'", (ejemplar_id,))
     if apartado:
         if apartado[0]["socio_id"] != socio_id:
+            conn.rollback()
             raise ReglaNegocio("Ese ejemplar está apartado para otro socio con reserva.")
-        # Es su reserva: se libera el ejemplar un instante para que el procedimiento lo preste.
-        ejecutar(conn, "UPDATE ejemplares SET estado = 'disponible' WHERE id = %s", (ejemplar_id,))
+        # Es su reserva: se libera el ejemplar solo si sigue reservado y se presta.
+        liberadas = ejecutar(
+            conn,
+            "UPDATE ejemplares SET estado = 'disponible' WHERE id = %s AND estado = 'reservado'",
+            (ejemplar_id,),
+        )
+        if liberadas != 1:
+            conn.rollback()
+            raise ReglaNegocio("El ejemplar ya no está reservado.")
         conn.commit()
         try:
             prestamo_id = svc.registrar_prestamo(conn, ejemplar_id, socio_id, usuario_id, sede_id)
         except ReglaNegocio:
-            ejecutar(conn, "UPDATE ejemplares SET estado = 'reservado' WHERE id = %s", (ejemplar_id,))
+            ejecutar(
+                conn,
+                "UPDATE ejemplares SET estado = 'reservado' WHERE id = %s AND estado = 'disponible'",
+                (ejemplar_id,),
+            )
             conn.commit()
             raise
         ejecutar(conn, "UPDATE reservas SET estado = 'atendida' WHERE id = %s", (apartado[0]["id"],))
@@ -130,7 +154,7 @@ def prestar(conn, ejemplar_id, socio_id, usuario_id, sede_id):
     return svc.registrar_prestamo(conn, ejemplar_id, socio_id, usuario_id, sede_id)
 
 
-def devolver(conn, prestamo_id, usuario_id):
+def devolver(conn, prestamo_id, usuario_id, sede_id=None):
     """Registra la devolución, cobra multa si hubo atraso y aparta el ejemplar al primero en cola.
 
     Devuelve un dict con `multa` (monto o None) y `reserva_para` (nombre del socio o None).
@@ -142,6 +166,8 @@ def devolver(conn, prestamo_id, usuario_id):
     if not filas:
         raise ReglaNegocio("El préstamo no existe.")
     prestamo = filas[0]
+    if sede_id is not None and prestamo["sede_id"] != sede_id:
+        raise ReglaNegocio("El préstamo no pertenece a la sede activa.")
     svc.registrar_devolucion(conn, prestamo_id, usuario_id)
     multa = _generar_multa(conn, prestamo)
     siguiente = _apartar_a_siguiente(conn, prestamo["ejemplar_id"], prestamo["libro_id"],
@@ -149,7 +175,7 @@ def devolver(conn, prestamo_id, usuario_id):
     return {"multa": multa, "reserva_para": siguiente}
 
 
-def renovar(conn, prestamo_id, usuario_id):
+def renovar(conn, prestamo_id, usuario_id, sede_id=None):
     """Extiende 7 días el plazo, una sola vez, si no está vencido ni hay reservas en cola."""
     filas = consultar(
         conn, "SELECT p.id, p.fecha_vencimiento, p.fecha_devolucion, p.renovaciones, p.sede_id, "
@@ -158,6 +184,8 @@ def renovar(conn, prestamo_id, usuario_id):
     if not filas:
         raise ReglaNegocio("El préstamo no existe.")
     p = filas[0]
+    if sede_id is not None and p["sede_id"] != sede_id:
+        raise ReglaNegocio("El préstamo no pertenece a la sede activa.")
     if p["fecha_devolucion"] is not None:
         raise ReglaNegocio("El préstamo ya fue devuelto.")
     if p["fecha_vencimiento"] < _hoy():
@@ -217,8 +245,11 @@ def vencer_reservas(conn):
 
 def reservar_libro(conn, libro_id, socio_id, sede_id, usuario_id):
     """Pone al socio en la cola de un libro sin ejemplares disponibles en la sede."""
-    if not consultar(conn, "SELECT 1 AS x FROM socios WHERE id = %s AND activo = 1", (socio_id,)):
+    socio = consultar(conn, "SELECT id, sede_id FROM socios WHERE id = %s AND activo = 1", (socio_id,))
+    if not socio:
         raise ReglaNegocio("El socio no existe o está inactivo.")
+    if sede_id is not None and socio[0]["sede_id"] != sede_id:
+        raise ReglaNegocio("El socio no pertenece a la sede activa.")
     disponibles = consultar(
         conn, "SELECT COUNT(*) AS n FROM ejemplares WHERE libro_id = %s AND sede_id = %s "
               "AND estado = 'disponible'", (libro_id, sede_id))[0]["n"]
@@ -249,12 +280,14 @@ def reservar_libro(conn, libro_id, socio_id, sede_id, usuario_id):
     return posicion
 
 
-def cancelar_reserva(conn, reserva_id, usuario_id):
+def cancelar_reserva(conn, reserva_id, usuario_id, sede_id=None):
     filas = consultar(conn, "SELECT id, estado, libro_id, sede_id, ejemplar_id FROM reservas WHERE id = %s",
                       (reserva_id,))
     if not filas:
         raise ReglaNegocio("La reserva no existe.")
     r = filas[0]
+    if sede_id is not None and r["sede_id"] != sede_id:
+        raise ReglaNegocio("La reserva no pertenece a la sede activa.")
     if r["estado"] not in ("pendiente", "lista"):
         raise ReglaNegocio("Esa reserva ya no está activa.")
     ejecutar(conn, "UPDATE reservas SET estado = 'cancelada' WHERE id = %s", (reserva_id,))
@@ -270,7 +303,7 @@ def cancelar_reserva(conn, reserva_id, usuario_id):
 def listar_reservas(conn, sede_id):
     return consultar(
         conn, "SELECT r.id, r.estado, r.creada_en, r.vence_el, l.id AS libro_id, l.titulo, "
-              "s.id AS socio_id, s.nombre AS socio, s.codigo, e.codigo AS ejemplar "
+              "s.id AS socio_id, s.nombre AS socio, s.codigo, r.ejemplar_id, e.codigo AS ejemplar "
               "FROM reservas r JOIN libros l ON l.id = r.libro_id JOIN socios s ON s.id = r.socio_id "
               "LEFT JOIN ejemplares e ON e.id = r.ejemplar_id "
               "WHERE r.sede_id = %s AND r.estado IN ('pendiente','lista') "
@@ -300,15 +333,24 @@ def reservas_del_dia(conn, sede_id, dia):
               "ORDER BY r.tipo, r.nombre, rr.inicio", (sede_id, dia, siguiente))
 
 
-def reservar_recurso(conn, recurso_id, socio_id, inicio, minutos, usuario_id):
+def reservar_recurso(conn, recurso_id, socio_id, inicio, minutos, usuario_id, sede_id=None):
     """Reserva una sala/tablet/PC. `inicio` es datetime; `minutos` múltiplo de 30."""
-    recurso = consultar(conn, "SELECT id, tipo, nombre, sede_id FROM recursos WHERE id = %s AND activo = 1",
-                        (recurso_id,))
+    recurso = consultar(
+        conn,
+        "SELECT id, tipo, nombre, sede_id FROM recursos WITH (UPDLOCK, HOLDLOCK) "
+        "WHERE id = %s AND activo = 1",
+        (recurso_id,),
+    )
     if not recurso:
         raise ReglaNegocio("El recurso no existe.")
     recurso = recurso[0]
-    if not consultar(conn, "SELECT 1 AS x FROM socios WHERE id = %s AND activo = 1", (socio_id,)):
+    if sede_id is not None and recurso["sede_id"] != sede_id:
+        raise ReglaNegocio("El recurso no pertenece a la sede activa.")
+    socio = consultar(conn, "SELECT id, sede_id FROM socios WHERE id = %s AND activo = 1", (socio_id,))
+    if not socio:
         raise ReglaNegocio("El socio no existe o está inactivo.")
+    if sede_id is not None and socio[0]["sede_id"] != sede_id:
+        raise ReglaNegocio("El socio no pertenece a la sede activa.")
     if minutos <= 0 or minutos % 30:
         raise ReglaNegocio("La duración debe ser de 30, 60, 90 minutos…")
     fin = inicio + timedelta(minutes=minutos)
@@ -331,8 +373,12 @@ def reservar_recurso(conn, recurso_id, socio_id, inicio, minutos, usuario_id):
     if usado + minutos > max_dia * 60:
         raise ReglaNegocio(f"El socio ya usó {usado // 60} h {usado % 60} min de {nombre} ese día "
                            f"(máximo {max_dia} horas por día).")
-    choque = consultar(conn, "SELECT 1 AS x FROM reservas_recurso WHERE recurso_id = %s AND estado = 'activa' "
-                             "AND inicio < %s AND fin > %s", (recurso_id, fin, inicio))
+    choque = consultar(
+        conn,
+        "SELECT 1 AS x FROM reservas_recurso WITH (UPDLOCK, HOLDLOCK) "
+        "WHERE recurso_id = %s AND estado = 'activa' AND inicio < %s AND fin > %s",
+        (recurso_id, fin, inicio),
+    )
     if choque:
         raise ReglaNegocio(f"{recurso['nombre']} ya está reservada en ese horario.")
     ejecutar(conn, "INSERT INTO reservas_recurso (recurso_id, socio_id, usuario_id, inicio, fin) "
@@ -342,11 +388,13 @@ def reservar_recurso(conn, recurso_id, socio_id, inicio, minutos, usuario_id):
     return fin
 
 
-def cancelar_reserva_recurso(conn, reserva_id, usuario_id):
+def cancelar_reserva_recurso(conn, reserva_id, usuario_id, sede_id=None):
     filas = consultar(conn, "SELECT rr.id, rr.estado, r.sede_id FROM reservas_recurso rr "
                             "JOIN recursos r ON r.id = rr.recurso_id WHERE rr.id = %s", (reserva_id,))
     if not filas or filas[0]["estado"] != "activa":
         raise ReglaNegocio("La reserva no existe o ya fue cancelada.")
+    if sede_id is not None and filas[0]["sede_id"] != sede_id:
+        raise ReglaNegocio("La reserva no pertenece a la sede activa.")
     ejecutar(conn, "UPDATE reservas_recurso SET estado = 'cancelada' WHERE id = %s", (reserva_id,))
     svc.auditar(conn, usuario_id, filas[0]["sede_id"], "recurso.cancelar", "recurso", reserva_id, None)
 

@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% set v = valores if valores is defined else (libro or {}) %}
+{% block titulo %}{{ 'Editar libro' if libro else 'Nuevo libro' }} · Biblioteca Universitaria{% endblock %}
+{% block contenido %}
+<nav class="migas">
+  <a href="{{ url_for('catalogo') }}">Catálogo</a> /
+  {% if libro %}<a href="{{ url_for('libro', libro_id=libro.id) }}">{{ libro.titulo }}</a> / <span>Editar</span>{% else %}<span>Nuevo libro</span>{% endif %}
+</nav>
+<div class="encabezado-pagina">
+  <div>
+    <h1>{{ 'Editar libro' if libro else 'Nuevo libro' }}</h1>
+    <p class="subtitulo">{{ libro.titulo if libro else 'Registro de título en el catálogo (' ~ (sede_activa.nombre if sede_activa else '') ~ ')' }}</p>
+  </div>
+</div>
+
+<section class="tarjeta tarjeta-angosta">
+  <form method="post" class="formulario">
+    <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+
+    <div class="campo">
+      <label for="titulo">Título *</label>
+      <input id="titulo" name="titulo" type="text" required maxlength="400"
+             value="{{ v.get('titulo') or '' }}" placeholder="ej. Introducción a los algoritmos">
+    </div>
+
+    <div class="campo">
+      <label for="subtitulo">Subtítulo</label>
+      <input id="subtitulo" name="subtitulo" type="text" maxlength="400"
+             value="{{ v.get('subtitulo') or '' }}">
+    </div>
+
+    <div class="campo">
+      <label for="autores">Autores</label>
+      <input id="autores" name="autores" type="text" maxlength="500"
+             value="{{ v.get('autores') or '' }}" placeholder="ej. Thomas H. Cormen; Charles E. Leiserson">
+    </div>
+
+    <div class="form-fila">
+      <div class="campo">
+        <label for="area">Área</label>
+        <input id="area" name="area" type="text" maxlength="100" list="lista-areas"
+               value="{{ v.get('area') or '' }}" placeholder="ej. Ingeniería y Sistemas">
+        {% if areas %}
+        <datalist id="lista-areas">
+          {% for a in areas %}<option value="{{ a }}">{% endfor %}
+        </datalist>
+        {% endif %}
+      </div>
+      <div class="campo">
+        <label for="anio_primera_edicion">Año de primera edición</label>
+        <input id="anio_primera_edicion" name="anio_primera_edicion" type="number" min="1400" max="2100"
+               value="{{ v.get('anio_primera_edicion') if v.get('anio_primera_edicion') is not none else '' }}" placeholder="ej. 2022">
+      </div>
+    </div>
+
+    <div class="form-fila">
+      <div class="campo">
+        <label for="editorial">Editorial</label>
+        <input id="editorial" name="editorial" type="text" maxlength="300"
+               value="{{ v.get('editorial') or '' }}">
+      </div>
+      <div class="campo">
+        <label for="isbn">ISBN</label>
+        <input id="isbn" name="isbn" type="text" maxlength="30"
+               value="{{ v.get('isbn') or '' }}" placeholder="ej. 978-0-262-04630-5">
+      </div>
+    </div>
+
+    <div class="form-fila">
+      <div class="campo">
+        <label for="idioma">Idioma</label>
+        <input id="idioma" name="idioma" type="text" maxlength="200"
+               value="{{ v.get('idioma') or '' }}" placeholder="ej. Español">
+      </div>
+      <div class="campo">
+        <label for="paginas">Páginas</label>
+        <input id="paginas" name="paginas" type="number" min="1"
+               value="{{ v.get('paginas') if v.get('paginas') is not none else '' }}" placeholder="ej. 320">
+      </div>
+    </div>
+
+    <div class="campo">
+      <label for="materias">Materias (separadas por «;»)</label>
+      <input id="materias" name="materias" type="text"
+             value="{{ v.get('materias') or '' }}" placeholder="ej. Algoritmos; Estructuras de datos; Programación">
+    </div>
+
+    <div class="campo">
+      <label for="portada_url">URL de portada</label>
+      <input id="portada_url" name="portada_url" type="url" maxlength="300"
+             value="{{ v.get('portada_url') or '' }}" placeholder="https://...">
+    </div>
+
+    {% if not libro %}
+    <div class="form-fila">
+      <div class="campo">
+        <label>
+          <input type="checkbox" name="crear_ejemplar" value="1"
+                 {{ 'checked' if crear_ejemplar is not defined or crear_ejemplar }}>
+          Crear ejemplar inicial en {{ sede_activa.nombre if sede_activa else 'la sede activa' }}
+        </label>
+      </div>
+      <div class="campo">
+        <label for="codigo_ejemplar">Código de ejemplar (opcional)</label>
+        <input id="codigo_ejemplar" name="codigo_ejemplar" type="text" maxlength="30"
+               value="{{ v.get('codigo_ejemplar') or '' }}" placeholder="Automático si se deja vacío">
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="form-acciones">
+      <button class="boton boton-primario" type="submit">Guardar</button>
+      <a class="boton boton-suave" href="{{ url_for('libro', libro_id=libro.id) if libro else url_for('catalogo') }}">Cancelar</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

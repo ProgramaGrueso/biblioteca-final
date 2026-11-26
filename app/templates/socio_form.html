@@ -1,11 +1,12 @@
 {% extends "base.html" %}
-{% block titulo %}{{ 'Editar socio' if socio else 'Nuevo socio' }} · Biblioteca Universitaria{% endblock %}
+{% set editando = socio and socio.get('id') %}
+{% block titulo %}{{ 'Editar socio' if editando else 'Nuevo socio' }} · Biblioteca Universitaria{% endblock %}
 {% block contenido %}
-<nav class="migas"><a href="{{ url_for('socios') }}">Socios</a> / <span>{{ 'Editar' if socio else 'Nuevo' }}</span></nav>
+<nav class="migas"><a href="{{ url_for('socios') }}">Socios</a> / <span>{{ 'Editar' if editando else 'Nuevo' }}</span></nav>
 <div class="encabezado-pagina">
   <div>
-    <h1>{{ 'Editar socio' if socio else 'Nuevo socio' }}</h1>
-    <p class="subtitulo">{{ socio.nombre if socio else 'Registro de lector en ' ~ (sede_activa.nombre if sede_activa) }}</p>
+    <h1>{{ 'Editar socio' if editando else 'Nuevo socio' }}</h1>
+    <p class="subtitulo">{{ socio.nombre if editando else 'Registro de lector en ' ~ (sede_activa.nombre if sede_activa) }}</p>
   </div>
 </div>
 
@@ -54,7 +55,7 @@
     </div>
     <div class="form-acciones">
       <button class="boton boton-primario" type="submit">Guardar</button>
-      <a class="boton boton-suave" href="{{ url_for('socio_detalle', socio_id=socio.id) if socio else url_for('socios') }}">Cancelar</a>
+      <a class="boton boton-suave" href="{{ url_for('socio_detalle', socio_id=socio.id) if editando else url_for('socios') }}">Cancelar</a>
     </div>
     <p class="nota">El socio queda asignado a la sede activa ({{ sede_activa.nombre if sede_activa }}).</p>
   </form>

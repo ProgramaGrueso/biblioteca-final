@@ -7,6 +7,9 @@
     <p class="subtitulo">Lectores registrados en {{ sede_activa.nombre if sede_activa }}</p>
   </div>
   <div class="acciones">
+    <a class="boton boton-suave" href="{{ url_for('socios', q=texto, inactivos=(0 if ver_inactivos else 1)) }}">
+      {{ 'Solo activos' if ver_inactivos else 'Incluir inactivos' }}
+    </a>
     {% if tiene('socio.editar') %}
     <a class="boton boton-primario" href="{{ url_for('socio_nuevo') }}">+ Nuevo socio</a>
     {% endif %}

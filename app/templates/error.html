@@ -1,3 +1,4 @@
+{% if usuario %}
 {% extends "base.html" %}
 {% block titulo %}Error {{ codigo }} · Biblioteca Universitaria{% endblock %}
 {% block contenido %}
@@ -11,3 +12,25 @@
   </div>
 </div>
 {% endblock %}
+{% else %}
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Error {{ codigo }} · Biblioteca Universitaria</title>
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/favicon.png') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/estilos.css') }}">
+</head>
+<body class="fondo-login">
+  <div class="tarjeta error-pagina">
+    <span class="error-codigo">{{ codigo }}</span>
+    <h1>{{ 'Acceso denegado' if codigo == 403 else ('Página no encontrada' if codigo == 404 else 'No se pudo completar la solicitud') }}</h1>
+    <p>{{ mensaje }}</p>
+    <div class="form-acciones">
+      <a class="boton boton-primario" href="{{ url_for('login') }}">Iniciar sesión</a>
+    </div>
+  </div>
+</body>
+</html>
+{% endif %}

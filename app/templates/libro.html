@@ -20,11 +20,16 @@
         {% if libro.subtitulo %}<p class="subtitulo">{{ libro.subtitulo }}</p>{% endif %}
         <p class="ficha-autor">{{ libro.autores or 'Autor no registrado' }}</p>
       </div>
+      <div class="acciones">
       {% if libro.disponibles and libro.disponibles > 0 %}
       <span class="insignia insignia-verde insignia-grande">{{ libro.disponibles }} de {{ libro.ejemplares }} disponibles</span>
       {% else %}
       <span class="insignia insignia-gris insignia-grande">Sin ejemplares disponibles</span>
       {% endif %}
+      {% if tiene('catalogo.editar') %}
+      <a class="boton boton-suave boton-pequeno" href="{{ url_for('libro_editar', libro_id=libro.id) }}">Editar libro</a>
+      {% endif %}
+      </div>
     </div>
 
     <dl class="datos-grid">
@@ -44,9 +49,9 @@
     </div>
     {% endif %}
 
-    {% if tiene('prestamo.registrar') %}
-      {% set prestables = ejemplares|selectattr('estado', 'equalto', 'disponible')|list %}
-      {% if prestables %}
+    {% set prestables = ejemplares|selectattr('estado', 'equalto', 'disponible')|list %}
+    {% if prestables %}
+      {% if tiene('prestamo.registrar') %}
       <form class="form-prestamo" method="post" action="{{ url_for('prestamo_registrar') }}">
         <input type="hidden" name="_csrf" value="{{ csrf_token }}">
         <input type="hidden" name="volver" value="{{ request.path }}">
@@ -70,9 +75,12 @@
         </div>
         <p class="nota">Plazo de 7 días · máximo 3 préstamos activos por socio.</p>
       </form>
-      {% else %}
+      {% endif %}
+    {% else %}
+      {% if tiene('prestamo.registrar') or tiene('reserva.registrar') %}
       <p class="aviso aviso-info">No hay ejemplares disponibles en {{ sede_activa.nombre }} para prestar.
         {% if en_cola %}Hay {{ en_cola }} reserva{{ 's' if en_cola != 1 }} en cola.{% endif %}</p>
+      {% endif %}
       {% if tiene('reserva.registrar') and ejemplares %}
       <form class="form-prestamo" method="post" action="{{ url_for('reserva_libro') }}">
         <input type="hidden" name="_csrf" value="{{ csrf_token }}">
@@ -90,7 +98,6 @@
         </div>
         <p class="nota">Cuando devuelvan un ejemplar se aparta para el primero de la cola por 3 días.</p>
       </form>
-      {% endif %}
       {% endif %}
     {% endif %}
   </div>
@@ -112,8 +119,18 @@
           <td><span class="insignia {{ 'insignia-verde' if e.estado == 'disponible' else ('insignia-azul' if e.estado == 'prestado' else 'insignia-gris') }}">{{ e.estado|replace('_', ' ') }}</span></td>
           <td>{{ e.sede }}</td>
           <td>
-            {% if e.estado == 'prestado' %}
-              <span class="nota">En préstamo</span>
+            {% if e.estado in ('prestado', 'reservado') %}
+              <span class="nota">{{ 'En préstamo' if e.estado == 'prestado' else 'Reservado' }}</span>
+            {% elif tiene('catalogo.editar') %}
+              <form method="post" action="{{ url_for('ejemplar_estado', ejemplar_id=e.id) }}" class="form-inline">
+                <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                <input type="hidden" name="volver" value="{{ request.path }}">
+                <select name="estado" onchange="this.form.submit()" aria-label="Estado del ejemplar {{ e.codigo }}">
+                  <option value="disponible" {{ 'selected' if e.estado == 'disponible' }}>disponible</option>
+                  <option value="en_reparacion" {{ 'selected' if e.estado == 'en_reparacion' }}>en reparación</option>
+                  <option value="baja" {{ 'selected' if e.estado == 'baja' }}>baja</option>
+                </select>
+              </form>
             {% else %}
               <span class="nota">—</span>
             {% endif %}
@@ -125,6 +142,17 @@
   </div>
   {% else %}
   <p class="vacio">Esta sede no tiene ejemplares registrados del título.</p>
+  {% endif %}
+  {% if tiene('catalogo.editar') %}
+  <form method="post" action="{{ url_for('ejemplar_nuevo', libro_id=libro.id) }}" class="form-fila" style="margin-top:.8rem;">
+    <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+    <input type="hidden" name="volver" value="{{ request.path }}">
+    <div class="campo">
+      <label for="nuevo_codigo">Agregar ejemplar en {{ sede_activa.nombre }}</label>
+      <input id="nuevo_codigo" name="codigo" type="text" placeholder="Código opcional (se genera automático si se deja vacío)">
+    </div>
+    <button class="boton boton-suave" type="submit">+ Añadir ejemplar</button>
+  </form>
   {% endif %}
 </section>
 

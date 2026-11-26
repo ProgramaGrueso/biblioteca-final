@@ -21,12 +21,25 @@
           </td>
           <td>{{ r.vence_el|fecha }}</td>
           <td>
+            <div class="acciones-fila">
+            {% if r.estado == 'lista' and r.ejemplar_id and tiene('prestamo.registrar') %}
+            <form method="post" action="{{ url_for('prestamo_registrar') }}">
+              <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+              <input type="hidden" name="ejemplar_id" value="{{ r.ejemplar_id }}">
+              <input type="hidden" name="socio_id" value="{{ r.socio_id }}">
+              <input type="hidden" name="volver" value="{{ url_for('reservas') }}">
+              <button class="boton boton-primario boton-pequeno" type="submit">Prestar ahora</button>
+            </form>
+            {% endif %}
             {% if tiene('reserva.registrar') %}
-            <form method="post" action="{{ url_for('reserva_cancelar', reserva_id=r.id) }}">
+            <form method="post" action="{{ url_for('reserva_cancelar', reserva_id=r.id) }}"
+                  data-confirmar-titulo="Cancelar reserva"
+                  data-confirmar="Se cancelará la reserva de «{{ r.titulo }}» para {{ r.socio }}. Si tenía un ejemplar apartado, pasará al siguiente en la cola o volverá a estar disponible.">
               <input type="hidden" name="_csrf" value="{{ csrf_token }}">
               <button class="boton boton-suave boton-pequeno" type="submit">Cancelar</button>
             </form>
             {% endif %}
+            </div>
           </td>
         </tr>
         {% endfor %}

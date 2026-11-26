@@ -389,3 +389,110 @@ label { font-size: .8rem; font-weight: 600; color: #334155; display: block; marg
 .lista-lecturas li { display: grid; grid-template-columns: 1fr auto; gap: 0 1rem; align-items: center; }
 .lista-lecturas small { grid-column: 1; }
 .lista-lecturas .insignia { grid-column: 2; grid-row: 1 / span 2; }
+
+
+/* ------- Gráficos del panel, escáner rápido y comprobante imprimible ------- */
+.rejilla-graficos { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem; margin-top: .2rem; }
+.barras { display: flex; flex-direction: column; gap: .5rem; }
+.barra-fila { display: grid; grid-template-columns: minmax(90px, 130px) 1fr auto; gap: .6rem; align-items: center; font-size: .82rem; }
+.barra-etiqueta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--texto); }
+.barra-pista { height: 10px; background: #eef2f8; border-radius: 999px; overflow: hidden; }
+.barra-relleno { height: 100%; background: var(--azul-500); border-radius: 999px; min-width: 4px; }
+.barra-verde { background: var(--verde); }
+.barra-acento { background: var(--acento); }
+.barra-valor { font-size: .8rem; color: var(--azul-900); min-width: 28px; text-align: right; }
+.rapido-resultado { margin-top: .7rem; padding: .7rem .85rem; background: #f8fafd; border: 1px solid var(--borde); border-radius: 8px; display: flex; align-items: center; justify-content: space-between; gap: .8rem; flex-wrap: wrap; }
+
+@media print {
+  .sidebar, .barra, .pie, .no-imprimir, .avisos { display: none !important; }
+  .layout, .principal, .contenido { display: block !important; padding: 0 !important; margin: 0 !important; max-width: none !important; }
+  body { background: #fff !important; }
+  .tarjeta { box-shadow: none !important; border: 1px solid #cbd5e1 !important; }
+}
+
+
+/* ------- Mejoras UI/UX + Estándares SIGECQ (RT-12, RT-15, RT-16, RF-17) ------- */
+:root { --texto-suave: #475569; }
+[data-tema="oscuro"] {
+  --fondo: #0f172a;
+  --blanco: #1e293b;
+  --texto: #e2e8f0;
+  --texto-suave: #94a3b8;
+  --borde: #334155;
+  --sombra: 0 2px 10px rgba(0, 0, 0, .35);
+}
+[data-tema="oscuro"] h1, [data-tema="oscuro"] h2, [data-tema="oscuro"] h3,
+[data-tema="oscuro"] .kpi-numero, [data-tema="oscuro"] .libro-cuerpo h3 a,
+[data-tema="oscuro"] .barra-valor, [data-tema="oscuro"] .pregunta summary { color: #f1f5f9; }
+[data-tema="oscuro"] input, [data-tema="oscuro"] select, [data-tema="oscuro"] textarea {
+  background: #0f172a; border-color: #475569; color: #f1f5f9;
+}
+[data-tema="oscuro"] .boton-suave { background: #26354d; color: #dbeafe; border-color: #334155; }
+[data-tema="oscuro"] .tabla tbody tr:hover { background: #243247; }
+[data-tema="oscuro"] .form-prestamo, [data-tema="oscuro"] .rapido-resultado,
+[data-tema="oscuro"] .recurso, [data-tema="oscuro"] .enlace-recurso,
+[data-tema="oscuro"] .mini-libro { background: #172336; }
+[data-tema="oscuro"] .burbuja { background: #26354d; color: #e2e8f0; }
+[data-tema="oscuro"] .selector-sede select { background: #0f172a; color: #f1f5f9; }
+[data-tema="oscuro"] .fila-vencida { background: rgba(180, 35, 24, .16); }
+
+/* Sidebar con íconos y badges */
+.menu a { display: flex; align-items: center; gap: .55rem; }
+.menu-ico { width: 16px; height: 16px; flex: 0 0 16px; opacity: .82; }
+.menu a.activo .menu-ico { opacity: 1; }
+.menu-badge { margin-left: auto; font-size: .7rem; font-weight: 700; padding: .08rem .45rem; border-radius: 999px; background: rgba(255,255,255,.16); color: #fff; }
+.menu-badge-rojo { background: #dc2626; color: #fff; }
+.menu-badge-acento { background: var(--acento); color: var(--azul-900); }
+.sidebar-backdrop { position: fixed; inset: 0; background: rgba(11,31,56,.5); z-index: 25; }
+
+/* Avisos cerrables */
+.aviso { position: relative; padding-right: 2.2rem; transition: opacity .25s ease; }
+.aviso-oculto { opacity: 0; }
+.aviso-cerrar { position: absolute; right: .55rem; top: .45rem; border: 0; background: none; color: inherit; font-size: 1.15rem; line-height: 1; cursor: pointer; opacity: .7; }
+.aviso-cerrar:hover { opacity: 1; }
+.aviso-alerta { background: #fef3c7; border-color: #fcd34d; color: #92400e; }
+
+/* Modales seguros <dialog> (SIGECQ RT-15 / RT-16) */
+dialog.modal-seguro { border: 1px solid var(--borde); border-radius: 12px; padding: 1.25rem 1.35rem; max-width: 460px; width: calc(100% - 2rem); background: var(--blanco); color: var(--texto); box-shadow: 0 24px 60px rgba(11,31,56,.35); }
+dialog.modal-seguro::backdrop { background: rgba(11, 31, 56, .55); backdrop-filter: blur(2px); }
+.modal-cabecera { margin-bottom: .75rem; }
+.modal-cabecera h3 { margin: 0; font-size: 1.08rem; }
+.modal-pie { display: flex; justify-content: flex-end; gap: .55rem; margin-top: 1.1rem; }
+.boton-peligro { background: var(--rojo); color: #fff; }
+.boton-peligro:hover { filter: brightness(1.08); }
+.boton.cargando { position: relative; pointer-events: none; opacity: .75; }
+
+/* Tarjetas de libros: line-clamp + fallback real de portadas */
+.libro-cuerpo h3 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.libro-autor { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+.libro-portada { position: relative; }
+.portada-fallback { display: none; flex-direction: column; align-items: center; justify-content: center; gap: .25rem; text-align: center; padding: .6rem; color: rgba(255,255,255,.9); }
+.libro-portada.sin-imagen .portada-fallback, .ficha-portada.sin-imagen .portada-fallback { display: flex; }
+.portada-fallback strong { font-size: 1.5rem; letter-spacing: .04em; }
+.portada-fallback small { color: rgba(255,255,255,.78); font-size: .72rem; }
+
+/* Pestañas de tabla y KPIs clicables */
+.tabs-tabla { display: flex; align-items: center; gap: .45rem; flex-wrap: wrap; margin-bottom: .8rem; }
+.tab-btn { border: 1px solid var(--borde); background: var(--blanco); color: var(--texto); border-radius: 999px; padding: .3rem .75rem; font-size: .8rem; font-weight: 600; cursor: pointer; }
+.tab-btn.tab-activa { background: var(--azul-600); color: #fff; border-color: var(--azul-600); }
+.tabs-buscador { margin-left: auto; max-width: 260px; min-width: 170px; }
+.kpi-enlace { text-decoration: none; color: inherit; transition: transform .12s ease, box-shadow .12s ease; }
+.kpi-enlace:hover { text-decoration: none; transform: translateY(-2px); box-shadow: 0 8px 20px rgba(15,42,74,.12); }
+
+/* Prompts sugeridos y controles en Asistente IA */
+.prompts-sugeridos { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .5rem; }
+.prompt-chip { border: 1px solid #bfd4f2; background: #eef4fc; color: var(--azul-700); border-radius: 999px; padding: .28rem .7rem; font-size: .78rem; font-weight: 600; cursor: pointer; }
+.prompt-chip:hover { background: var(--azul-600); color: #fff; border-color: var(--azul-600); }
+.chat-controles { display: flex; align-items: center; gap: .5rem; max-width: 100%; flex-wrap: wrap; }
+.chat-controles .campo-autocompletar { max-width: 380px; }
+.escribiendo::after { content: " …"; animation: pulso-puntos 1s steps(3, end) infinite; }
+@keyframes pulso-puntos { 0%, 100% { opacity: .2; } 50% { opacity: 1; } }
+
+/* Botón tema compacto */
+.boton-tema { width: 32px; height: 32px; padding: 0; border-radius: 50%; font-size: 1rem; }
+
+@media (max-width: 640px) {
+  .barra-fila { grid-template-columns: 1fr auto; gap: .2rem .5rem; }
+  .barra-etiqueta { grid-column: 1 / -1; }
+  .tabs-buscador { margin-left: 0; max-width: 100%; width: 100%; }
+}

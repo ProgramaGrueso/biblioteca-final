@@ -9,7 +9,7 @@
   <span class="sello">{{ roles|length }} roles · {{ permisos|length }} permisos</span>
 </div>
 
-<div class="aviso aviso-info">Los cambios de permisos se aplican en el siguiente inicio de sesión de cada usuario. Las rutas del servidor comprueban el permiso en cada petición.</div>
+<div class="aviso aviso-info">Los cambios de permisos se aplican de inmediato en la siguiente petición de cada usuario. Las rutas del servidor comprueban el permiso en cada petición.</div>
 
 <div class="rejilla-roles">
   {% for r in roles %}

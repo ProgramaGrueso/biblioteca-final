@@ -6,20 +6,23 @@
     <h1>Panel general</h1>
     <p class="subtitulo">Resumen operativo de {{ sede_activa.nombre if sede_activa }} · {{ resumen.get('libros', 0) }} títulos en esta sede</p>
   </div>
-  <span class="sello">{{ usuario.rol }}</span>
+  <div class="acciones">
+    <a class="boton boton-suave boton-pequeno" href="{{ url_for('exportar_reporte', tipo='vencidos') }}">Exportar vencidos CSV</a>
+    <span class="sello">{{ usuario.rol }}</span>
+  </div>
 </div>
 
 {% if not resumen %}
 <div class="aviso aviso-error">No hay una sede activa asignada a tu usuario. Contacta al administrador.</div>
 {% else %}
 <div class="rejilla-kpi">
-  <div class="kpi"><span class="kpi-numero">{{ resumen.get('libros', 0) }}</span><span class="kpi-texto">Títulos</span></div>
+  <a class="kpi kpi-enlace" href="{{ url_for('catalogo') }}"><span class="kpi-numero">{{ resumen.get('libros', 0) }}</span><span class="kpi-texto">Títulos</span></a>
   <div class="kpi"><span class="kpi-numero">{{ resumen.get('ejemplares', 0) }}</span><span class="kpi-texto">Ejemplares</span></div>
-  <div class="kpi kpi-verde"><span class="kpi-numero">{{ resumen.get('disponibles', 0) }}</span><span class="kpi-texto">Disponibles</span></div>
-  <div class="kpi kpi-azul"><span class="kpi-numero">{{ resumen.get('prestados', 0) }}</span><span class="kpi-texto">En préstamo</span></div>
-  <div class="kpi"><span class="kpi-numero">{{ resumen.get('socios', 0) }}</span><span class="kpi-texto">Socios activos</span></div>
-  <div class="kpi"><span class="kpi-numero">{{ resumen.get('prestamos_activos', 0) }}</span><span class="kpi-texto">Préstamos activos</span></div>
-  <div class="kpi kpi-rojo"><span class="kpi-numero">{{ resumen.get('vencidos', 0) }}</span><span class="kpi-texto">Vencidos</span></div>
+  <a class="kpi kpi-verde kpi-enlace" href="{{ url_for('catalogo', disponibles=1) }}"><span class="kpi-numero">{{ resumen.get('disponibles', 0) }}</span><span class="kpi-texto">Disponibles</span></a>
+  <a class="kpi kpi-azul kpi-enlace" href="{{ url_for('prestamos') }}"><span class="kpi-numero">{{ resumen.get('prestados', 0) }}</span><span class="kpi-texto">En préstamo</span></a>
+  <a class="kpi kpi-enlace" href="{{ url_for('socios') }}"><span class="kpi-numero">{{ resumen.get('socios', 0) }}</span><span class="kpi-texto">Socios activos</span></a>
+  <a class="kpi kpi-enlace" href="{{ url_for('prestamos') }}"><span class="kpi-numero">{{ resumen.get('prestamos_activos', 0) }}</span><span class="kpi-texto">Préstamos activos</span></a>
+  <a class="kpi kpi-rojo kpi-enlace" href="{{ url_for('prestamos') }}"><span class="kpi-numero">{{ resumen.get('vencidos', 0) }}</span><span class="kpi-texto">Vencidos</span></a>
 </div>
 
 <div class="dos-columnas">
@@ -71,5 +74,57 @@
     {% endif %}
   </section>
 </div>
+
+{% if stats and (stats.por_mes or stats.por_area or stats.por_carrera) %}
+<div class="rejilla-graficos">
+  <section class="tarjeta">
+    <div class="tarjeta-cabecera"><h2>Préstamos por mes</h2><span class="nota">Últimos 6 meses</span></div>
+    {% if stats.por_mes %}
+      {% set max_m = (stats.por_mes|map(attribute='total')|max) or 1 %}
+      <div class="barras">
+        {% for item in stats.por_mes %}
+        <div class="barra-fila">
+          <span class="barra-etiqueta">{{ item.mes }}</span>
+          <div class="barra-pista"><div class="barra-relleno" style="width: {{ (item.total * 100 // max_m) }}%"></div></div>
+          <strong class="barra-valor">{{ item.total }}</strong>
+        </div>
+        {% endfor %}
+      </div>
+    {% else %}<p class="vacio">Sin datos mensuales aún.</p>{% endif %}
+  </section>
+
+  <section class="tarjeta">
+    <div class="tarjeta-cabecera"><h2>Áreas más prestadas</h2><span class="nota">Top 6</span></div>
+    {% if stats.por_area %}
+      {% set max_a = (stats.por_area|map(attribute='total')|max) or 1 %}
+      <div class="barras">
+        {% for item in stats.por_area %}
+        <div class="barra-fila">
+          <span class="barra-etiqueta">{{ item.area }}</span>
+          <div class="barra-pista"><div class="barra-relleno barra-verde" style="width: {{ (item.total * 100 // max_a) }}%"></div></div>
+          <strong class="barra-valor">{{ item.total }}</strong>
+        </div>
+        {% endfor %}
+      </div>
+    {% else %}<p class="vacio">Sin datos por área aún.</p>{% endif %}
+  </section>
+
+  <section class="tarjeta">
+    <div class="tarjeta-cabecera"><h2>Carreras más activas</h2><span class="nota">Top 6</span></div>
+    {% if stats.por_carrera %}
+      {% set max_c = (stats.por_carrera|map(attribute='total')|max) or 1 %}
+      <div class="barras">
+        {% for item in stats.por_carrera %}
+        <div class="barra-fila">
+          <span class="barra-etiqueta">{{ item.carrera }}</span>
+          <div class="barra-pista"><div class="barra-relleno barra-acento" style="width: {{ (item.total * 100 // max_c) }}%"></div></div>
+          <strong class="barra-valor">{{ item.total }}</strong>
+        </div>
+        {% endfor %}
+      </div>
+    {% else %}<p class="vacio">Sin datos por carrera aún.</p>{% endif %}
+  </section>
+</div>
+{% endif %}
 {% endif %}
 {% endblock %}

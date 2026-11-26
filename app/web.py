@@ -13,9 +13,11 @@ import logging
 import os
 import re
 import secrets
+import time
 from datetime import date, datetime
 from functools import wraps
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from flask import (
     Flask, abort, flash, g, jsonify, redirect, render_template, request,
@@ -24,7 +26,11 @@ from flask import (
 
 from app import servicios as svc
 from app import servicios_ext as ext
+from app import servicios_ops as ops
+from app import web_catalogo
 from app import web_ext
+from app import web_ops
+from app import web_publico
 from app.db import conectar, consultar, ejecutar
 from app.servicios import ReglaNegocio
 from ia.asistente import Asistente
@@ -119,12 +125,14 @@ def _auditar(accion, entidad=None, entidad_id=None, detalle=None):
 # ---------------------------------------------------------------------------
 # Búsquedas y consultas de la sede activa
 # ---------------------------------------------------------------------------
-def _buscar_libros(texto="", area="", limite=20, pagina=1):
+def _buscar_libros(texto="", area="", limite=20, pagina=1, solo_disponibles=False):
     """Catálogo de la sede activa (título, autor, materias o ISBN)."""
     sede = sede_activa()
     if not sede:
         return [], 0
     filtros = ["e.sede_id = %s", "e.estado <> 'baja'"]
+    if solo_disponibles:
+        filtros.append("e.estado = 'disponible'")
     params = [sede["id"]]
     texto = (texto or "").strip()
     if texto:
@@ -338,18 +346,79 @@ def create_app():
     app.config.update(
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
-        SESSION_COOKIE_SECURE=False,  # local/HTTP; poner True detrás de HTTPS
+        SESSION_COOKIE_SECURE=os.environ.get("SESSION_COOKIE_SECURE") == "1",
         MAX_CONTENT_LENGTH=2 * 1024 * 1024,
     )
 
     @app.before_request
     def _csrf_y_sede():
+        # SIGECQ RT-05: expiración de sesión por inactividad y duración máxima.
+        u = session.get("usuario")
+        if u and u.get("id"):
+            ahora = time.time()
+            idle_seg = int(os.environ.get("SESSION_IDLE_MINUTES", "30")) * 60
+            max_seg = int(os.environ.get("SESSION_MAX_HOURS", "8")) * 3600
+            inicio = session.get("_inicio_ts", ahora)
+            ultimo = session.get("_ultimo_ts", ahora)
+            if (ahora - ultimo) > idle_seg or (ahora - inicio) > max_seg:
+                session.clear()
+                flash("Tu sesión expiró por inactividad. Inicia sesión nuevamente.", "error")
+                u = None
+            else:
+                session["_ultimo_ts"] = ahora
+        # SIGECQ RT-06: revalidar usuario activo, permisos y sedes contra la BD en cada petición.
+        if u and u.get("id"):
+            filas = consultar(
+                conexion(),
+                "SELECT u.id, u.usuario, u.nombre, u.rol_id, u.activo, r.nombre AS rol "
+                "FROM usuarios u JOIN roles r ON r.id = u.rol_id WHERE u.id = %s",
+                (u["id"],),
+            )
+            if not filas or not filas[0]["activo"]:
+                session.clear()
+            else:
+                f = filas[0]
+                permisos = sorted(
+                    p["codigo"] for p in consultar(
+                        conexion(),
+                        "SELECT p.codigo FROM permisos p "
+                        "JOIN rol_permiso rp ON rp.permiso_id = p.id WHERE rp.rol_id = %s",
+                        (f["rol_id"],),
+                    )
+                )
+                sedes = consultar(
+                    conexion(),
+                    "SELECT s.id, s.nombre FROM sedes s "
+                    "JOIN usuario_sede us ON us.sede_id = s.id "
+                    "WHERE us.usuario_id = %s AND s.activa = 1 ORDER BY s.nombre",
+                    (f["id"],),
+                )
+                session["usuario"] = {
+                    "id": f["id"], "usuario": f["usuario"],
+                    "nombre": f["nombre"] or f["usuario"],
+                    "rol": f["rol"], "rol_id": f["rol_id"],
+                    "permisos": permisos,
+                    "sedes": [{"id": s["id"], "nombre": s["nombre"]} for s in sedes],
+                }
         # Token CSRF por sesión para todos los formularios.
         session.setdefault("_csrf", secrets.token_urlsafe(32))
         if request.method == "POST":
             enviado = request.form.get("_csrf") or request.headers.get("X-CSRF-Token")
             if not enviado or enviado != session.get("_csrf"):
                 abort(400, description="Token CSRF inválido o ausente.")
+
+    @app.after_request
+    def _cabeceras_seguridad(resp):
+        resp.headers.setdefault("X-Frame-Options", "DENY")
+        resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+        resp.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        resp.headers.setdefault(
+            "Content-Security-Policy",
+            "default-src 'self'; img-src 'self' https: data:; "
+            "style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; "
+            "frame-ancestors 'none'; base-uri 'self'",
+        )
+        return resp
 
     @app.teardown_appcontext
     def _cerrar(_exc=None):
@@ -362,12 +431,41 @@ def create_app():
 
     @app.context_processor
     def _inyectar():
+        u = usuario_actual()
+        sede = sede_activa()
+        badges = {"vencidos": 0, "multas": 0, "notificaciones": 0}
+        if u and sede:
+            try:
+                sid = sede["id"]
+                if tiene("prestamo.ver"):
+                    badges["vencidos"] = consultar(
+                        conexion(),
+                        "SELECT COUNT(*) AS n FROM prestamos WHERE sede_id = %s "
+                        "AND fecha_devolucion IS NULL AND fecha_vencimiento < CAST(GETDATE() AS DATE)",
+                        (sid,),
+                    )[0]["n"]
+                    if consultar(conexion(), "SELECT OBJECT_ID('notificaciones', 'U') AS oid")[0]["oid"] is not None:
+                        badges["notificaciones"] = consultar(
+                            conexion(),
+                            "SELECT COUNT(*) AS n FROM notificaciones WHERE sede_id = %s AND estado = 'pendiente'",
+                            (sid,),
+                        )[0]["n"]
+                if tiene("multa.gestionar"):
+                    badges["multas"] = consultar(
+                        conexion(),
+                        "SELECT COUNT(*) AS n FROM multas m JOIN prestamos p ON p.id = m.prestamo_id "
+                        "WHERE p.sede_id = %s AND m.pagada = 0",
+                        (sid,),
+                    )[0]["n"]
+            except Exception:
+                pass
         return {
-            "usuario": usuario_actual(),
-            "sede_activa": sede_activa(),
+            "usuario": u,
+            "sede_activa": sede,
             "sedes_usuario": sedes_del_usuario(),
             "csrf_token": session.get("_csrf", ""),
             "tiene": tiene,
+            "badges": badges,
             "anio_actual": date.today().year,
             "hoy": date.today(),
         }
@@ -391,6 +489,9 @@ def create_app():
     def inicio():
         return redirect(url_for("panel") if usuario_actual() else url_for("login"))
 
+    limitador_login = web_publico.RateLimiter(max_intentos=5, ventana_seg=300)
+    app.extensions["login_rate_limiter"] = limitador_login
+
     @app.route("/login", methods=["GET", "POST"])
     def login():
         if usuario_actual():
@@ -399,6 +500,12 @@ def create_app():
         if request.method == "POST":
             usuario = (request.form.get("usuario") or "").strip()
             clave = request.form.get("clave") or ""
+            llave = f"{request.remote_addr or 'local'}:{usuario.lower()}"
+            espera = limitador_login.bloqueado(llave)
+            if espera > 0:
+                _auditar("login.bloqueado", "usuario", None, f"Rate limit para {usuario} ({espera}s)")
+                error = f"Demasiados intentos fallidos. Espera {espera} segundos e intenta nuevamente."
+                return render_template("login.html", error=error, next=request.args.get("next", "")), 429
             datos = None
             try:
                 datos = svc.verificar_login(conexion(), usuario, clave)
@@ -408,6 +515,7 @@ def create_app():
                 log.exception("Error de login")
                 error = "No se pudo validar el acceso. Verifica la base de datos."
             if datos:
+                limitador_login.limpiar(llave)
                 session.clear()
                 session["usuario"] = {
                     "id": datos["id"], "usuario": datos["usuario"],
@@ -417,10 +525,15 @@ def create_app():
                     "sedes": [{"id": s["id"], "nombre": s["nombre"]} for s in (datos.get("sedes") or [])],
                 }
                 session["_csrf"] = secrets.token_urlsafe(32)
-                destino = request.args.get("next") or request.form.get("next") or ""
-                if not destino.startswith("/") or destino.startswith("//"):
-                    destino = url_for("panel")
+                ahora = time.time()
+                session["_inicio_ts"] = ahora
+                session["_ultimo_ts"] = ahora
+                destino = _destino_seguro(
+                    request.args.get("next") or request.form.get("next"),
+                    url_for("panel"),
+                )
                 return redirect(destino)
+            limitador_login.registrar_fallo(llave)
             error = error or "Usuario o contraseña incorrectos."
         return render_template("login.html", error=error, next=request.args.get("next", ""))
 
@@ -428,7 +541,9 @@ def create_app():
     def logout():
         if not usuario_actual():
             return redirect(url_for("login"))
-        nombre = (usuario_actual() or {}).get("usuario")
+        u = usuario_actual() or {}
+        nombre = u.get("usuario")
+        _auditar("logout", "usuario", u.get("id"), f"Cierre de sesión de {nombre}")
         session.clear()
         flash(f"Sesión cerrada ({nombre}).", "ok")
         return redirect(url_for("login"))
@@ -445,18 +560,18 @@ def create_app():
             abort(403, description="No tienes acceso a esa sede.")
         session["sede_id"] = sede_id
         flash("Sede activa actualizada.", "ok")
-        destino = request.form.get("volver") or url_for("panel")
-        if not destino.startswith("/") or destino.startswith("//"):
-            destino = url_for("panel")
+        destino = _destino_seguro(request.form.get("volver"), url_for("panel"))
         return redirect(destino)
 
     # -- Panel --------------------------------------------------------------
     @app.route("/panel")
     @requiere("reporte.ver")
     def panel():
+        sede = sede_activa()
+        stats = ops.estadisticas_panel(conexion(), sede["id"]) if sede else {"por_mes": [], "por_area": [], "por_carrera": []}
         return render_template("panel.html", resumen=_resumen_sede(),
                                vencidos=_prestamos(solo_vencidos=True, limite=10),
-                               movimientos=_ultimos_movimientos())
+                               movimientos=_ultimos_movimientos(), stats=stats)
 
     # -- Catálogo -----------------------------------------------------------
     @app.route("/catalogo")
@@ -465,6 +580,7 @@ def create_app():
         texto = request.args.get("q", "").strip()
         area = request.args.get("area", "").strip()
         inteligente = request.args.get("inteligente") == "1" and bool(texto)
+        solo_disponibles = request.args.get("disponibles") == "1"
         try:
             pagina = max(1, int(request.args.get("pagina", "1")))
         except ValueError:
@@ -474,16 +590,22 @@ def create_app():
         recomendaciones = []
         if inteligente:
             recomendaciones = _enriquecer_recomendaciones(
-                _recomendaciones("buscar", texto, k=20, sede_id=(sede_activa() or {}).get("id")))
-            libros = [_libro_por_id(r.get("libro_id")) for r in recomendaciones]
-            libros = [l for l in libros if l]
+                _recomendaciones("buscar", texto, k=40 if (area or solo_disponibles) else 20,
+                                 sede_id=(sede_activa() or {}).get("id")))
+            if area:
+                recomendaciones = [r for r in recomendaciones if r.get("area") == area]
+            if solo_disponibles:
+                recomendaciones = [r for r in recomendaciones if (r.get("disponibles") or 0) > 0]
+            recomendaciones = recomendaciones[:20]
+            libros = recomendaciones
             total = len(libros)
         else:
-            libros, total = _buscar_libros(texto, area, limite, pagina)
+            libros, total = _buscar_libros(texto, area, limite, pagina, solo_disponibles=solo_disponibles)
         paginas = max(1, (total + limite - 1) // limite)
         return render_template("catalogo.html", libros=libros, total=total,
                                pagina=pagina, paginas=paginas, texto=texto, area=area,
                                areas=_areas_disponibles(), inteligente=inteligente,
+                               solo_disponibles=solo_disponibles,
                                recomendaciones=recomendaciones)
 
     @app.route("/libro/<int:libro_id>")
@@ -541,7 +663,10 @@ def create_app():
     def prestamo_devolver(prestamo_id):
         try:
             u = usuario_actual()
-            resultado = ext.devolver(conexion(), prestamo_id, u["id"])
+            sede = sede_activa()
+            if not sede:
+                raise ReglaNegocio("No hay una sede activa seleccionada.")
+            resultado = ext.devolver(conexion(), prestamo_id, u["id"], sede_id=sede["id"])
             flash("Devolución registrada.", "ok")
             if resultado["multa"]:
                 flash(f"Devolución con atraso: multa de S/ {resultado['multa']} registrada.", "error")
@@ -561,7 +686,10 @@ def create_app():
     @requiere("socio.ver")
     def socios():
         texto = request.args.get("q", "").strip()
-        return render_template("socios.html", socios=_socios_de_sede(texto=texto), texto=texto)
+        ver_inactivos = request.args.get("inactivos") == "1"
+        return render_template("socios.html",
+                               socios=_socios_de_sede(solo_activos=not ver_inactivos, texto=texto),
+                               texto=texto, ver_inactivos=ver_inactivos)
 
     @app.route("/socios/nuevo", methods=["GET", "POST"])
     @requiere("socio.ver")
@@ -672,6 +800,9 @@ def create_app():
     @app.route("/admin/usuarios/<int:usuario_id>/rol", methods=["POST"])
     @requiere("usuario.admin")
     def admin_usuario_rol(usuario_id):
+        if usuario_actual() and usuario_actual()["id"] == usuario_id:
+            flash("No puedes cambiar tu propio rol.", "error")
+            return redirect(url_for("admin_usuarios"))
         try:
             rol_id = int(request.form.get("rol_id", "0"))
             if not rol_id:
@@ -690,9 +821,17 @@ def create_app():
     @app.route("/admin/usuarios/<int:usuario_id>/sedes", methods=["POST"])
     @requiere("usuario.admin")
     def admin_usuario_sedes(usuario_id):
-        sedes_ids = [int(x) for x in request.form.getlist("sedes") if x.isdigit()]
+        sedes_ids = list(dict.fromkeys(int(x) for x in request.form.getlist("sedes") if x.isdigit()))
         if not sedes_ids:
             flash("El usuario debe tener al menos una sede.", "error")
+            return redirect(url_for("admin_usuarios"))
+        existentes = consultar(
+            conexion(),
+            "SELECT id FROM sedes WHERE id IN (" + ",".join(["%s"] * len(sedes_ids)) + ")",
+            tuple(sedes_ids),
+        )
+        if len(existentes) != len(sedes_ids):
+            flash("Alguna de las sedes seleccionadas no existe.", "error")
             return redirect(url_for("admin_usuarios"))
         cur = conexion().cursor()
         try:
@@ -744,7 +883,10 @@ def create_app():
     def admin_rol_permisos(rol_id):
         try:
             codigos = request.form.getlist("permisos")
-            svc.set_permisos_rol(conexion(), rol_id, codigos, (usuario_actual() or {}).get("id"))
+            u = usuario_actual() or {}
+            if u.get("rol_id") == rol_id and not {"rol.admin", "usuario.admin"}.issubset(set(codigos)):
+                raise ReglaNegocio("No puedes quitar 'rol.admin' ni 'usuario.admin' a tu propio rol.")
+            svc.set_permisos_rol(conexion(), rol_id, codigos, u.get("id"))
             flash("Permisos del rol actualizados.", "ok")
         except ReglaNegocio as exc:
             conexion().rollback()
@@ -861,14 +1003,20 @@ def create_app():
                                mensaje="Ocurrió un error inesperado. Intenta nuevamente."), 500
 
     web_ext.registrar(app, requiere, conexion, sede_activa, usuario_actual, _destino_seguro)
+    web_catalogo.registrar(app, requiere, conexion, sede_activa, usuario_actual, _destino_seguro)
+    web_publico.registrar(app, requiere, conexion, sede_activa, usuario_actual, _destino_seguro)
+    web_ops.registrar(app, requiere, conexion, sede_activa, usuario_actual, _destino_seguro)
     return app
 
 
 def _destino_seguro(destino, por_defecto):
     """Solo permite redirigir a rutas internas (evita redirecciones abiertas)."""
-    if destino and destino.startswith("/") and not destino.startswith("//"):
-        return destino
-    return por_defecto
+    if not destino or "\\" in destino:
+        return por_defecto
+    partes = urlsplit(destino)
+    if partes.scheme or partes.netloc or not destino.startswith("/") or destino.startswith("//"):
+        return por_defecto
+    return destino
 
 
 # ---------------------------------------------------------------------------
@@ -908,7 +1056,13 @@ def _guardar_socio(socio_id):
         }
         if not datos["codigo"] or not datos["nombre"] or not datos["dni"] or not datos["carrera"]:
             raise ReglaNegocio("Código, nombre, DNI y carrera son obligatorios.")
+        if datos["tipo"] not in ("estudiante", "docente"):
+            raise ReglaNegocio("El tipo de socio debe ser 'estudiante' o 'docente'.")
+        if datos["correo"] and "@" not in datos["correo"]:
+            raise ReglaNegocio("El correo electrónico no es válido.")
         sede = sede_activa()
+        if not sede:
+            raise ReglaNegocio("No hay una sede activa seleccionada.")
         if socio_id is None:
             cur = conexion().cursor()
             cur.execute("INSERT INTO socios (codigo, nombre, dni, correo, carrera, tipo, sede_id, activo) "
@@ -933,12 +1087,16 @@ def _guardar_socio(socio_id):
     except ReglaNegocio as exc:
         conexion().rollback()
         flash(str(exc), "error")
-        return redirect(request.url)
+        if socio_id is not None:
+            datos["id"] = socio_id
+        return render_template("socio_form.html", socio=datos)
     except Exception:
         conexion().rollback()
         log.exception("Error al guardar socio")
         flash("No se pudo guardar el socio (revisa DNI/código duplicados).", "error")
-        return redirect(request.url)
+        if socio_id is not None:
+            datos["id"] = socio_id
+        return render_template("socio_form.html", socio=datos)
 
 
 def _usuarios():

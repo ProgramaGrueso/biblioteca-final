@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block titulo %}Notificaciones · Biblioteca Universitaria{% endblock %}
+{% block contenido %}
+<div class="encabezado-pagina">
+  <div>
+    <h1>Notificaciones</h1>
+    <p class="subtitulo">Avisos de préstamos vencidos, por vencer en 2 días y reservas listas para recoger</p>
+  </div>
+  <div class="acciones">
+    <span class="sello {{ 'sello-rojo' if pendientes }}">{{ pendientes }} pendiente{{ 's' if pendientes != 1 }}</span>
+    <a class="boton boton-suave" href="{{ url_for('notificaciones', todas=(0 if ver_todas else 1)) }}">
+      {{ 'Solo pendientes' if ver_todas else 'Ver todas' }}
+    </a>
+    {% if tiene('prestamo.registrar') %}
+    <form method="post" action="{{ url_for('notificaciones_generar') }}">
+      <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+      <input type="hidden" name="volver" value="{{ request.full_path if request.query_string else request.path }}">
+      <button class="boton boton-primario" type="submit">Generar avisos</button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+
+<section class="tarjeta">
+  {% if notificaciones %}
+  <div class="tabla-envoltura">
+    <table class="tabla">
+      <thead>
+        <tr>
+          <th>Tipo</th>
+          <th>Socio</th>
+          <th>Mensaje</th>
+          <th>Generada</th>
+          <th>Estado</th>
+          {% if tiene('prestamo.registrar') %}<th>Acciones</th>{% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for n in notificaciones %}
+        <tr class="{{ 'fila-vencida' if n.tipo == 'prestamo_vencido' and n.estado == 'pendiente' }}">
+          <td>
+            {% if n.tipo == 'prestamo_vencido' %}
+            <span class="insignia insignia-roja" title="Riesgo: requiere seguimiento">Riesgo · Vencido</span>
+            {% elif n.tipo in ('vencimiento_proximo', 'por_vencer') %}
+            <span class="insignia insignia-azul" title="Aviso preventivo">Preventivo · Por vencer</span>
+            {% elif n.tipo == 'reserva_lista' %}
+            <span class="insignia insignia-verde" title="Aviso informativo">Informativo · Reserva lista</span>
+            {% else %}
+            <span class="insignia insignia-gris">{{ n.tipo }}</span>
+            {% endif %}
+          </td>
+          <td>
+            <a href="{{ url_for('socio_detalle', socio_id=n.socio_id) }}"><strong>{{ n.socio }}</strong></a><br>
+            <small>{{ n.codigo }}{% if n.correo %} · {{ n.correo }}{% else %} · sin correo{% endif %}</small>
+          </td>
+          <td>
+            {{ n.mensaje }}<br>
+            <small><a class="enlace" href="{{ url_for('reservas') if n.tipo == 'reserva_lista' else url_for('prestamos') }}">Abrir origen →</a></small>
+          </td>
+          <td>{{ n.creada_en|hora }}</td>
+          <td>
+            {% if n.estado == 'pendiente' %}
+            <span class="insignia insignia-roja">Pendiente</span>
+            {% elif n.estado == 'enviada' %}
+            <span class="insignia insignia-verde">Enviada{% if n.enviada_en %} · {{ n.enviada_en|fecha }}{% endif %}</span>
+            {% else %}
+            <span class="insignia insignia-gris">Descartada</span>
+            {% endif %}
+          </td>
+          {% if tiene('prestamo.registrar') %}
+          <td>
+            {% if n.estado == 'pendiente' %}
+            <div class="acciones-fila">
+              <form method="post" action="{{ url_for('notificacion_estado', notif_id=n.id) }}">
+                <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                <input type="hidden" name="estado" value="enviada">
+                <input type="hidden" name="volver" value="{{ request.full_path if request.query_string else request.path }}">
+                <button class="boton boton-primario boton-pequeno" type="submit">Marcar enviada</button>
+              </form>
+              <form method="post" action="{{ url_for('notificacion_estado', notif_id=n.id) }}"
+                    data-confirmar-titulo="Descartar aviso"
+                    data-confirmar="El aviso de {{ n.socio }} se marcará como descartado sin enviarse.">
+                <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                <input type="hidden" name="estado" value="descartada">
+                <input type="hidden" name="volver" value="{{ request.full_path if request.query_string else request.path }}">
+                <button class="boton boton-suave boton-pequeno" type="submit">Descartar</button>
+              </form>
+            </div>
+            {% else %}
+            <span class="nota">—</span>
+            {% endif %}
+          </td>
+          {% endif %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="vacio">No hay notificaciones {{ '' if ver_todas else 'pendientes ' }}en esta sede.</p>
+  {% endif %}
+</section>
+{% endblock %}

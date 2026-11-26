@@ -9,8 +9,23 @@
   <div class="acciones">
     <span class="sello">{{ activos|length }} activos</span>
     {% if vencidos %}<span class="sello sello-rojo">{{ vencidos|length }} vencidos</span>{% endif %}
+    {% if tiene('reporte.ver') %}<a class="boton boton-suave boton-pequeno" href="{{ url_for('exportar_reporte', tipo='vencidos') }}">Exportar vencidos CSV</a>{% endif %}
   </div>
 </div>
+
+<section class="tarjeta">
+  <div class="tarjeta-cabecera">
+    <h2>Acción rápida por código (escáner)</h2>
+    <span class="nota">Escanea o escribe el código de un ejemplar para prestar o devolver al instante</span>
+  </div>
+  <div class="form-fila">
+    <div class="campo">
+      <input id="codigo-rapido" type="text" placeholder="Escanea código de barras (ej. LC-00001-1) y presiona Enter…" autocomplete="off">
+    </div>
+    <button class="boton boton-suave" type="button" id="btn-rapido">Consultar ejemplar</button>
+  </div>
+  <div id="resultado-rapido" class="rapido-resultado" aria-live="polite" hidden></div>
+</section>
 
 {% if tiene('prestamo.registrar') %}
 <section class="tarjeta">
@@ -36,18 +51,25 @@
 </section>
 {% endif %}
 
-<section class="tarjeta">
+<section class="tarjeta" data-tabla-filtro="tabla-prestamos">
   <div class="tarjeta-cabecera">
     <h2>Préstamos activos</h2>
-    <span class="nota">{{ activos|length }} en curso</span>
+    <span class="nota" data-contador-tabla>{{ activos|length }} en curso</span>
   </div>
   {% if activos %}
+  <div class="tabs-tabla">
+    <button type="button" class="tab-btn tab-activa" data-tab-estado="todos">Todos ({{ activos|length }})</button>
+    <button type="button" class="tab-btn" data-tab-estado="vencido">Vencidos ({{ vencidos|length }})</button>
+    <button type="button" class="tab-btn" data-tab-estado="en_plazo">En plazo ({{ activos|length - vencidos|length }})</button>
+    <input type="search" class="tabs-buscador" data-buscar-tabla placeholder="Filtrar por socio, libro o ejemplar…" aria-label="Filtrar préstamos">
+  </div>
   <div class="tabla-envoltura">
-    <table class="tabla">
+    <table class="tabla" id="tabla-prestamos">
       <thead><tr><th>Socio</th><th>Libro / ejemplar</th><th>Prestado</th><th>Vence</th><th>Estado</th><th>Acción</th></tr></thead>
       <tbody>
         {% for p in activos %}
-        <tr class="{{ 'fila-vencida' if p.dias_atraso and p.dias_atraso > 0 }}">
+        {% set es_vencido = p.dias_atraso and p.dias_atraso > 0 %}
+        <tr class="{{ 'fila-vencida' if es_vencido }}" data-estado="{{ 'vencido' if es_vencido else 'en_plazo' }}">
           <td><strong>{{ p.socio }}</strong><br><small>{{ p.socio_codigo }} · {{ p.carrera }}</small></td>
           <td>{{ p.titulo }}<br><small>Ejemplar {{ p.ejemplar }}</small></td>
           <td>{{ p.fecha_prestamo|fecha }}</td>
@@ -60,23 +82,27 @@
             {% endif %}
           </td>
           <td>
-            {% if tiene('prestamo.devolver') %}
+            {% set puede_renovar = tiene('prestamo.registrar') and not (p.dias_atraso and p.dias_atraso > 0) and not p.renovaciones %}
+            {% if tiene('prestamo.devolver') or puede_renovar %}
             <div class="acciones-fila">
+            {% if tiene('prestamo.devolver') %}
             <form method="post" action="{{ url_for('prestamo_devolver', prestamo_id=p.id) }}">
               <input type="hidden" name="_csrf" value="{{ csrf_token }}">
               <input type="hidden" name="volver" value="{{ url_for('prestamos') }}">
               <button class="boton boton-suave boton-pequeno" type="submit">Devolver</button>
             </form>
-            {% if tiene('prestamo.registrar') and not (p.dias_atraso and p.dias_atraso > 0) and not p.renovaciones %}
+            {% endif %}
+            {% if puede_renovar %}
             <form method="post" action="{{ url_for('prestamo_renovar', prestamo_id=p.id) }}">
               <input type="hidden" name="_csrf" value="{{ csrf_token }}">
               <input type="hidden" name="volver" value="{{ url_for('prestamos') }}">
               <button class="boton boton-suave boton-pequeno" type="submit" title="Extiende 7 días, una sola vez">Renovar</button>
             </form>
             {% endif %}
+            <a class="boton boton-suave boton-pequeno" href="{{ url_for('comprobante_prestamo', prestamo_id=p.id) }}" target="_blank" title="Ver o imprimir comprobante">Recibo</a>
             </div>
             {% else %}
-            <span class="nota">—</span>
+            <a class="boton boton-suave boton-pequeno" href="{{ url_for('comprobante_prestamo', prestamo_id=p.id) }}" target="_blank">Recibo</a>
             {% endif %}
           </td>
         </tr>
@@ -86,41 +112,6 @@
   </div>
   {% else %}
   <p class="vacio">No hay préstamos activos en esta sede.</p>
-  {% endif %}
-</section>
-
-<section class="tarjeta">
-  <div class="tarjeta-cabecera">
-    <h2>Vencidos</h2>
-    <span class="nota">{{ vencidos|length }} requieren seguimiento</span>
-  </div>
-  {% if vencidos %}
-  <div class="tabla-envoltura">
-    <table class="tabla">
-      <thead><tr><th>Socio</th><th>Libro</th><th>Vence</th><th>Atraso</th><th>Acción</th></tr></thead>
-      <tbody>
-        {% for p in vencidos %}
-        <tr class="fila-vencida">
-          <td>{{ p.socio }}<br><small>{{ p.socio_codigo }}</small></td>
-          <td>{{ p.titulo }}</td>
-          <td>{{ p.fecha_vencimiento|fecha }}</td>
-          <td><strong>{{ p.dias_atraso }} días</strong></td>
-          <td>
-            {% if tiene('prestamo.devolver') %}
-            <form method="post" action="{{ url_for('prestamo_devolver', prestamo_id=p.id) }}">
-              <input type="hidden" name="_csrf" value="{{ csrf_token }}">
-              <input type="hidden" name="volver" value="{{ url_for('prestamos') }}">
-              <button class="boton boton-suave boton-pequeno" type="submit">Devolver</button>
-            </form>
-            {% endif %}
-          </td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
-  {% else %}
-  <p class="vacio">No hay préstamos vencidos.</p>
   {% endif %}
 </section>
 
@@ -147,4 +138,62 @@
   {% endif %}
 </section>
 {% endblock %}
-{% block scripts %}<script src="{{ url_for('static', filename='js/autocompletar.js') }}"></script>{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/autocompletar.js') }}"></script>
+<script>
+(function () {
+  const input = document.getElementById('codigo-rapido');
+  const btn = document.getElementById('btn-rapido');
+  const caja = document.getElementById('resultado-rapido');
+  if (!input || !btn || !caja) return;
+  const csrf = "{{ csrf_token }}";
+  const puedeDevolver = {{ 'true' if tiene('prestamo.devolver') else 'false' }};
+  async function consultar() {
+    const c = input.value.trim();
+    if (!c) { caja.hidden = true; return; }
+    caja.hidden = false;
+    caja.textContent = 'Buscando…';
+    try {
+      const r = await fetch('/prestamos/rapido?codigo=' + encodeURIComponent(c), { credentials: 'same-origin' });
+      const d = await r.json();
+      if (!r.ok || !d.encontrado) {
+        caja.innerHTML = '<p class="nota">No se encontró un ejemplar con ese código en esta sede.</p>';
+        return;
+      }
+      const ej = d.ejemplar;
+      caja.innerHTML = '';
+      const info = document.createElement('div');
+      const strong = document.createElement('strong');
+      strong.textContent = ej.codigo + ' · ' + ej.titulo;
+      const small = document.createElement('small');
+      small.style.display = 'block';
+      small.textContent = 'Estado: ' + ej.estado + (ej.prestamo ? (' · Prestado a ' + ej.prestamo.socio + ' (' + ej.prestamo.socio_codigo + ')') : '');
+      info.append(strong, small);
+      caja.appendChild(info);
+      if (ej.estado === 'prestado' && ej.prestamo && puedeDevolver) {
+        const f = document.createElement('form');
+        f.method = 'post';
+        f.action = '/prestamos/' + ej.prestamo.prestamo_id + '/devolver';
+        f.innerHTML = '<input type="hidden" name="_csrf" value="' + csrf + '"><input type="hidden" name="volver" value="/prestamos"><button class="boton boton-primario boton-pequeno" type="submit">Devolver ahora</button>';
+        caja.appendChild(f);
+      } else if (ej.estado === 'disponible') {
+        const campoCodigo = document.getElementById('codigo');
+        if (campoCodigo) {
+          campoCodigo.value = ej.codigo;
+          const b = document.createElement('span');
+          b.className = 'insignia insignia-verde';
+          b.textContent = 'Código cargado en formulario de préstamo';
+          caja.appendChild(b);
+          const socioInput = document.getElementById('socio_texto');
+          if (socioInput) socioInput.focus();
+        }
+      }
+    } catch (e) {
+      caja.innerHTML = '<p class="nota">Error al consultar el ejemplar.</p>';
+    }
+  }
+  btn.addEventListener('click', consultar);
+  input.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); consultar(); } });
+})();
+</script>
+{% endblock %}

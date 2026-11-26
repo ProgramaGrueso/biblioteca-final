@@ -1,13 +1,15 @@
 {% macro tarjeta_libro(l, mostrar_score=false) -%}
 {% set libro_id = l.get('id') or l.get('libro_id') %}
 <article class="libro-card">
-  <a class="libro-portada" href="{{ url_for('libro', libro_id=libro_id) }}">
+  <a class="libro-portada {{ 'sin-imagen' if not l.get('portada_url') }}" href="{{ url_for('libro', libro_id=libro_id) }}">
     {% if l.get('portada_url') %}
     <img src="{{ l.get('portada_url') }}" alt="Portada de {{ l.get('titulo') }}" loading="lazy"
          onerror="this.style.display='none'; this.parentElement.classList.add('sin-imagen');">
-    {% else %}
-    <span class="portada-vacia">📚</span>
     {% endif %}
+    <span class="portada-fallback" aria-hidden="true">
+      <strong>{{ (l.get('titulo') or 'LB')[:2]|upper }}</strong>
+      <small>{{ l.get('area') or 'Catálogo' }}</small>
+    </span>
   </a>
   <div class="libro-cuerpo">
     <h3><a href="{{ url_for('libro', libro_id=libro_id) }}">{{ l.get('titulo') }}</a></h3>

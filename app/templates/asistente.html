@@ -14,16 +14,21 @@
 {% endif %}
 
 <div class="asistente">
-  <div class="chat" id="chat">
-    <div class="mensaje mensaje-bot">
+  <div class="chat" id="chat" aria-live="polite">
+    <div class="mensaje mensaje-bot" data-bienvenida="1">
       <div class="burbuja">
         <p>¡Hola! Soy tu asistente bibliotecario. Puedo recomendarte libros según tus intereses, tu carrera o lo que estés buscando.</p>
-        <p>Prueba con: «libros de programación para empezar», «algo de novela histórica» o «material de anatomía».</p>
+        <div class="prompts-sugeridos">
+          <button type="button" class="prompt-chip" data-prompt="Libros de programación para empezar">Programación para empezar</button>
+          <button type="button" class="prompt-chip" data-prompt="Material de anatomía clínica">Anatomía clínica</button>
+          <button type="button" class="prompt-chip" data-prompt="Derecho civil y constitucional">Derecho civil</button>
+          <button type="button" class="prompt-chip" data-prompt="Algo de novela histórica">Novela histórica</button>
+        </div>
       </div>
     </div>
   </div>
 
-  <form class="chat-form" id="form-asistente">
+  <form class="chat-form" id="form-asistente" data-sin-bloqueo="1">
     <input type="hidden" name="_csrf" value="{{ csrf_token }}">
     <div class="chat-controles">
       <div class="campo-autocompletar">
@@ -31,6 +36,8 @@
                placeholder="Recomendar para un socio (opcional): escribe su nombre…" aria-label="Personalizar para un socio">
         <input id="socio-ia" type="hidden" value="">
       </div>
+      <button class="boton boton-suave boton-pequeno" type="button" id="limpiar-socio-ia" title="Quitar socio seleccionado">Quitar socio</button>
+      <button class="boton boton-suave boton-pequeno" type="button" id="limpiar-chat-ia" title="Reiniciar conversación">Limpiar chat</button>
     </div>
     <div class="chat-entrada">
       <textarea id="pregunta" name="pregunta" rows="1" placeholder="Escribe tu pregunta…" required></textarea>

@@ -24,7 +24,9 @@
     let ultima = 0;
 
     function exigirSeleccion() {
-      if (destino) input.setCustomValidity(destino.value ? '' : 'Elige un socio de la lista.');
+      if (!destino) return;
+      const debeElegir = input.required || input.value.trim().length > 0;
+      input.setCustomValidity(debeElegir && !destino.value ? 'Elige un socio de la lista.' : '');
     }
 
     function cerrar() { lista.hidden = true; activo = -1; }

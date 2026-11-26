@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block titulo %}Índice de IA · Biblioteca Universitaria{% endblock %}
+{% block contenido %}
+<div class="encabezado-pagina">
+  <div>
+    <h1>Índice de IA</h1>
+    <p class="subtitulo">Estado del motor de recomendaciones semánticas y reconstrucción bajo demanda</p>
+  </div>
+  {% if estado.en_curso %}
+  <span class="sello">Reconstrucción en curso…</span>
+  {% elif estado.existe %}
+  <span class="sello">Índice activo</span>
+  {% else %}
+  <span class="sello sello-rojo">Sin índice</span>
+  {% endif %}
+</div>
+
+<section class="tarjeta tarjeta-angosta">
+  <div class="tarjeta-cabecera">
+    <h2>Estado actual del índice</h2>
+    <a class="enlace" href="{{ url_for('admin_ia') }}">Actualizar estado</a>
+  </div>
+
+  {% if estado.en_curso %}
+  <div class="aviso aviso-info">
+    El índice de IA se está reconstruyendo en segundo plano. Recarga esta página en unos segundos para ver el resultado.
+  </div>
+  {% endif %}
+
+  {% if estado.ultimo_error %}
+  <div class="aviso aviso-error">
+    Último error de reconstrucción: {{ estado.ultimo_error }}
+  </div>
+  {% endif %}
+
+  <dl class="datos-grid">
+    <div>
+      <dt>Disponibilidad</dt>
+      <dd>
+        {% if estado.en_curso %}
+        <span class="insignia insignia-azul">En curso</span>
+        {% elif estado.existe %}
+        <span class="insignia insignia-verde">Disponible</span>
+        {% else %}
+        <span class="insignia insignia-roja">No construido</span>
+        {% endif %}
+      </dd>
+    </div>
+    <div><dt>Backend</dt><dd>{{ estado.backend or '—' }}</dd></div>
+    <div><dt>Modelo</dt><dd>{{ estado.modelo or '—' }}</dd></div>
+    <div><dt>Fecha de creación</dt><dd>{{ estado.creado or '—' }}</dd></div>
+    <div><dt>Libros indexados</dt><dd>{{ estado.total_libros }}</dd></div>
+    <div><dt>Préstamos indexados</dt><dd>{{ estado.total_prestamos }}</dd></div>
+  </dl>
+
+  <div class="form-acciones">
+    <form method="post" action="{{ url_for('admin_ia_reconstruir') }}">
+      <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+      <button class="boton boton-primario" type="submit" {{ 'disabled' if estado.en_curso }}>
+        {{ 'Reconstruyendo índice…' if estado.en_curso else 'Reconstruir índice ahora' }}
+      </button>
+    </form>
+  </div>
+  <p class="nota">La reconstrucción recarga el catálogo e historial desde SQL Server sin bloquear las peticiones web y actualiza el recomendador y el asistente automáticamente.</p>
+</section>
+{% endblock %}

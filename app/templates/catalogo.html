@@ -7,7 +7,12 @@
     <h1>Catálogo</h1>
     <p class="subtitulo">Explora los títulos disponibles en {{ sede_activa.nombre if sede_activa }}</p>
   </div>
-  <span class="sello">{{ total }} resultado{{ 's' if total != 1 }}</span>
+  <div class="acciones">
+    <span class="sello">{{ total }} resultado{{ 's' if total != 1 }}</span>
+    {% if tiene('catalogo.editar') %}
+    <a class="boton boton-primario" href="{{ url_for('libro_nuevo') }}">+ Nuevo libro</a>
+    {% endif %}
+  </div>
 </div>
 
 <form class="buscador" method="get" action="{{ url_for('catalogo') }}">
@@ -20,6 +25,10 @@
     <option value="{{ a }}" {{ 'selected' if a == area }}>{{ a }}</option>
     {% endfor %}
   </select>
+  <label class="interruptor" title="Mostrar solo títulos con ejemplares disponibles en la sede">
+    <input type="checkbox" name="disponibles" value="1" {{ 'checked' if solo_disponibles }}>
+    <span>Solo disponibles</span>
+  </label>
   <label class="interruptor" title="Usa el recomendador semántico del módulo de IA">
     <input type="checkbox" name="inteligente" value="1" {{ 'checked' if inteligente }}>
     <span>Búsqueda inteligente</span>
@@ -46,11 +55,11 @@
 {% if not inteligente and paginas > 1 %}
 <nav class="paginacion" aria-label="Paginación del catálogo">
   {% if pagina > 1 %}
-  <a class="boton boton-suave" href="{{ url_for('catalogo', q=texto, area=area, pagina=pagina-1) }}">← Anterior</a>
+  <a class="boton boton-suave" href="{{ url_for('catalogo', q=texto, area=area, disponibles=(1 if solo_disponibles else None), pagina=pagina-1) }}">← Anterior</a>
   {% endif %}
   <span>Página {{ pagina }} de {{ paginas }}</span>
   {% if pagina < paginas %}
-  <a class="boton boton-suave" href="{{ url_for('catalogo', q=texto, area=area, pagina=pagina+1) }}">Siguiente →</a>
+  <a class="boton boton-suave" href="{{ url_for('catalogo', q=texto, area=area, disponibles=(1 if solo_disponibles else None), pagina=pagina+1) }}">Siguiente →</a>
   {% endif %}
 </nav>
 {% endif %}

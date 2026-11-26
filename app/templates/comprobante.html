@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block titulo %}
+  {% if tipo == 'multa' %}Comprobante de multa #{{ datos.id }}{% else %}Comprobante de préstamo #{{ datos.id }}{% endif %} · Biblioteca Universitaria
+{% endblock %}
+{% block contenido %}
+<style>
+  .comprobante-pie { margin-top: 1.5rem; padding-top: .9rem; border-top: 1px dashed var(--borde); display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; font-size: .82rem; color: var(--texto-suave); }
+  .comprobante-firma { margin-top: 1.8rem; display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; }
+  .comprobante-firma div { border-top: 1px solid var(--texto-suave); padding-top: .35rem; text-align: center; font-size: .8rem; color: var(--texto-suave); }
+  @media print {
+    .sidebar, .barra, .pie, .avisos, .no-imprimir { display: none !important; }
+    body, .principal, .contenido { background: #fff !important; padding: 0 !important; margin: 0 !important; max-width: none !important; }
+    .tarjeta.comprobante { border: 1px solid #cbd5e1 !important; box-shadow: none !important; max-width: none !important; margin: 0 !important; }
+  }
+</style>
+
+<div class="encabezado-pagina no-imprimir">
+  <div>
+    <h1>{% if tipo == 'multa' %}Comprobante de multa{% else %}Comprobante de préstamo{% endif %}</h1>
+    <p class="subtitulo">Recibo #{{ datos.id }} · {{ datos.sede }}</p>
+  </div>
+  <div class="acciones">
+    <button class="boton boton-primario" type="button" onclick="window.print()">Imprimir comprobante</button>
+    {% if tipo == 'multa' %}
+    <a class="boton boton-suave" href="{{ url_for('multas') }}">Volver a multas</a>
+    {% else %}
+    <a class="boton boton-suave" href="{{ url_for('prestamos') }}">Volver a préstamos</a>
+    {% endif %}
+  </div>
+</div>
+
+<section class="tarjeta tarjeta-angosta comprobante">
+  <div class="tarjeta-cabecera">
+    <div>
+      <h2>Biblioteca Universitaria · {{ datos.sede }}</h2>
+      {% if datos.sede_direccion %}<p class="nota">{{ datos.sede_direccion }}</p>{% endif %}
+    </div>
+    <span class="sello">
+      {% if tipo == 'multa' %}Multa #{{ datos.id }}{% else %}Préstamo #{{ datos.id }}{% endif %}
+    </span>
+  </div>
+
+  {% if tipo == 'multa' %}
+  <dl class="datos-grid">
+    <div><dt>Socio</dt><dd>{{ datos.socio }}</dd></div>
+    <div><dt>Código de socio</dt><dd>{{ datos.socio_codigo }}</dd></div>
+    <div><dt>DNI</dt><dd>{{ datos.dni }}</dd></div>
+    <div><dt>Carrera</dt><dd>{{ datos.carrera }}</dd></div>
+    <div><dt>Libro</dt><dd>{{ datos.titulo }}</dd></div>
+    <div><dt>Ejemplar</dt><dd>{{ datos.ejemplar_codigo }}</dd></div>
+    <div><dt>Préstamo asociado</dt><dd>#{{ datos.prestamo_id }}</dd></div>
+    <div><dt>Días de atraso</dt><dd>{{ datos.dias }} día{{ 's' if datos.dias != 1 }}</dd></div>
+    <div><dt>Monto</dt><dd><strong>S/ {{ datos.monto }}</strong></dd></div>
+    <div><dt>Estado</dt><dd>
+      {% if datos.pagada %}
+      <span class="insignia insignia-verde">Pagada ({{ datos.pagada_en|hora }})</span>
+      {% else %}
+      <span class="insignia insignia-roja">Pendiente de pago</span>
+      {% endif %}
+    </dd></div>
+    <div><dt>Fecha de emisión</dt><dd>{{ datos.creada_en|hora }}</dd></div>
+    <div><dt>Devolución del libro</dt><dd>{{ datos.fecha_devolucion|fecha }}</dd></div>
+  </dl>
+  {% else %}
+  <dl class="datos-grid">
+    <div><dt>Socio</dt><dd>{{ datos.socio }}</dd></div>
+    <div><dt>Código de socio</dt><dd>{{ datos.socio_codigo }}</dd></div>
+    <div><dt>DNI</dt><dd>{{ datos.dni }}</dd></div>
+    <div><dt>Carrera</dt><dd>{{ datos.carrera }}</dd></div>
+    <div><dt>Libro</dt><dd>{{ datos.titulo }}</dd></div>
+    <div><dt>Autor(es)</dt><dd>{{ datos.autores or '—' }}</dd></div>
+    <div><dt>Ejemplar</dt><dd><strong>{{ datos.ejemplar_codigo }}</strong></dd></div>
+    <div><dt>ISBN</dt><dd>{{ datos.isbn or '—' }}</dd></div>
+    <div><dt>Fecha de préstamo</dt><dd>{{ datos.fecha_prestamo|fecha }}</dd></div>
+    <div><dt>Fecha de vencimiento</dt><dd><strong>{{ datos.fecha_vencimiento|fecha }}</strong></dd></div>
+    <div><dt>Estado</dt><dd>
+      {% if datos.fecha_devolucion %}
+      <span class="insignia insignia-verde">Devuelto el {{ datos.fecha_devolucion|fecha }}</span>
+      {% else %}
+      <span class="insignia insignia-azul">Activo{% if datos.renovaciones %} · {{ datos.renovaciones }} renovación{% endif %}</span>
+      {% endif %}
+    </dd></div>
+    <div><dt>Atendido por</dt><dd>{{ datos.atendido_por or 'Personal de biblioteca' }}</dd></div>
+  </dl>
+  {% endif %}
+
+  <div class="comprobante-firma">
+    <div>Firma del socio</div>
+    <div>Sello y firma de biblioteca</div>
+  </div>
+
+  <div class="comprobante-pie">
+    <span>Emitido el {{ hoy|fecha }}</span>
+    <span>Conserve este comprobante como constancia de su operación.</span>
+  </div>
+</section>
+{% endblock %}

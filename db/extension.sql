@@ -59,3 +59,49 @@ GO
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'ix_reservas_libro')
     CREATE INDEX ix_reservas_libro ON reservas(libro_id, sede_id, estado);
 GO
+
+-- Permitir múltiples libros manuales sin ol_key (reemplaza el UNIQUE sin filtro por índice único filtrado).
+DECLARE @uq_ol_key SYSNAME;
+SELECT TOP 1 @uq_ol_key = kc.name
+FROM sys.key_constraints kc
+JOIN sys.index_columns ic
+    ON ic.object_id = kc.parent_object_id AND ic.index_id = kc.unique_index_id
+JOIN sys.columns c
+    ON c.object_id = ic.object_id AND c.column_id = ic.column_id
+WHERE kc.type = 'UQ'
+  AND kc.parent_object_id = OBJECT_ID('dbo.libros')
+  AND c.name = 'ol_key';
+IF @uq_ol_key IS NOT NULL
+BEGIN
+    DECLARE @sql_drop NVARCHAR(MAX) = N'ALTER TABLE dbo.libros DROP CONSTRAINT ' + QUOTENAME(@uq_ol_key);
+    EXEC sp_executesql @sql_drop;
+END
+GO
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE name = 'ux_libros_ol_key' AND object_id = OBJECT_ID('dbo.libros')
+)
+    CREATE UNIQUE INDEX ux_libros_ol_key ON libros(ol_key) WHERE ol_key IS NOT NULL;
+GO
+
+IF OBJECT_ID('notificaciones', 'U') IS NULL
+CREATE TABLE notificaciones (
+    id INT IDENTITY(1,1) PRIMARY KEY,
+    sede_id INT NOT NULL REFERENCES sedes(id),
+    socio_id INT NOT NULL REFERENCES socios(id),
+    tipo NVARCHAR(30) NOT NULL CHECK (tipo IN ('vencimiento_proximo','prestamo_vencido','reserva_lista')),
+    asunto NVARCHAR(160) NOT NULL,
+    mensaje NVARCHAR(600) NOT NULL,
+    estado NVARCHAR(15) NOT NULL DEFAULT 'pendiente' CHECK (estado IN ('pendiente','enviada','descartada')),
+    referencia_id INT NULL,
+    creada_en DATETIME2 NOT NULL DEFAULT SYSDATETIME(),
+    enviada_en DATETIME2 NULL);
+GO
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE name = 'ix_notificaciones_sede_estado' AND object_id = OBJECT_ID('dbo.notificaciones')
+)
+    CREATE INDEX ix_notificaciones_sede_estado ON notificaciones(sede_id, estado, creada_en DESC);
+GO

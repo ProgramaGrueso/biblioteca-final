@@ -50,21 +50,11 @@
           <td><strong>{{ u.usuario }}</strong></td>
           <td>{{ u.nombre }}</td>
           <td>
-            {{ u.sedes or '—' }}
-            <details class="editar-sedes">
-              <summary>Editar</summary>
-              <form method="post" action="{{ url_for('admin_usuario_sedes', usuario_id=u.id) }}">
-                <input type="hidden" name="_csrf" value="{{ csrf_token }}">
-                {% set asignadas = (u.sedes_ids or '').split(',') %}
-                {% for s in sedes %}
-                <label class="opcion"><input type="checkbox" name="sedes" value="{{ s.id }}" {{ 'checked' if (s.id|string) in asignadas }}> {{ s.nombre }}</label>
-                {% endfor %}
-                <button class="boton boton-primario boton-pequeno" type="submit">Guardar sedes</button>
-              </form>
-            </details>
+            {{ u.sedes or '—' }}<br>
+            <button type="button" class="boton boton-suave boton-pequeno" data-abrir-modal="modal-sedes-{{ u.id }}">Editar sedes</button>
           </td>
           <td>
-            <form method="post" action="{{ url_for('admin_usuario_rol', usuario_id=u.id) }}" class="form-inline">
+            <form method="post" action="{{ url_for('admin_usuario_rol', usuario_id=u.id) }}" class="form-inline" data-sin-bloqueo="1">
               <input type="hidden" name="_csrf" value="{{ csrf_token }}">
               <select name="rol_id" onchange="this.form.submit()" aria-label="Cambiar rol de {{ u.usuario }}">
                 {% for r in roles %}<option value="{{ r.id }}" {{ 'selected' if r.id == u.rol_id }}>{{ r.nombre }}</option>{% endfor %}
@@ -73,8 +63,10 @@
           </td>
           <td>{% if u.activo %}<span class="insignia insignia-verde">activo</span>{% else %}<span class="insignia insignia-gris">inactivo</span>{% endif %}</td>
           <td>
+            <div class="acciones-fila">
             {% if u.id != usuario.id %}
-            <form method="post" action="{{ url_for('admin_usuario_estado', usuario_id=u.id) }}">
+            <form method="post" action="{{ url_for('admin_usuario_estado', usuario_id=u.id) }}"
+                  {% if u.activo %}data-confirmar-titulo="Desactivar usuario" data-confirmar="Al desactivar a «{{ u.usuario }}», su sesión activa se cerrará de inmediato y no podrá volver a ingresar hasta reactivarlo."{% endif %}>
               <input type="hidden" name="_csrf" value="{{ csrf_token }}">
               <input type="hidden" name="activo" value="{{ '0' if u.activo else '1' }}">
               <button class="boton boton-suave boton-pequeno" type="submit">{{ 'Desactivar' if u.activo else 'Activar' }}</button>
@@ -82,6 +74,8 @@
             {% else %}
             <span class="nota">Tu cuenta</span>
             {% endif %}
+            <button type="button" class="boton boton-suave boton-pequeno" data-abrir-modal="modal-clave-{{ u.id }}">Clave</button>
+            </div>
           </td>
         </tr>
         {% endfor %}
@@ -89,4 +83,38 @@
     </table>
   </div>
 </section>
+
+{% for u in usuarios %}
+<dialog id="modal-sedes-{{ u.id }}" class="modal-seguro" aria-labelledby="t-sedes-{{ u.id }}">
+  <div class="modal-cabecera"><h3 id="t-sedes-{{ u.id }}">Sedes de {{ u.usuario }}</h3></div>
+  <form method="post" action="{{ url_for('admin_usuario_sedes', usuario_id=u.id) }}" class="formulario">
+    <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+    {% set asignadas = (u.sedes_ids or '').split(',') %}
+    <div class="opciones">
+      {% for s in sedes %}
+      <label class="opcion"><input type="checkbox" name="sedes" value="{{ s.id }}" {{ 'checked' if (s.id|string) in asignadas }}> {{ s.nombre }}{% if not s.activa %} (inactiva){% endif %}</label>
+      {% endfor %}
+    </div>
+    <div class="modal-pie">
+      <button type="button" class="boton boton-suave" data-cerrar-modal>Cancelar</button>
+      <button type="submit" class="boton boton-primario">Guardar sedes</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="modal-clave-{{ u.id }}" class="modal-seguro" aria-labelledby="t-clave-{{ u.id }}">
+  <div class="modal-cabecera"><h3 id="t-clave-{{ u.id }}">Restablecer clave de {{ u.usuario }}</h3></div>
+  <form method="post" action="{{ url_for('admin_usuario_clave', usuario_id=u.id) }}" class="formulario">
+    <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+    <div class="campo">
+      <label for="clave-nueva-{{ u.id }}">Nueva contraseña (mínimo 8 caracteres)</label>
+      <input id="clave-nueva-{{ u.id }}" type="password" name="clave_nueva" required minlength="8" autocomplete="new-password">
+    </div>
+    <div class="modal-pie">
+      <button type="button" class="boton boton-suave" data-cerrar-modal>Cancelar</button>
+      <button type="submit" class="boton boton-primario">Guardar clave</button>
+    </div>
+  </form>
+</dialog>
+{% endfor %}
 {% endblock %}

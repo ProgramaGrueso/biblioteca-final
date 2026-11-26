@@ -238,7 +238,10 @@ def resumen_sede(conn, sede_id=None):
         params,
     )[0]
     socios = consultar(
-        conn, f"SELECT COUNT(*) AS n FROM socios{filtro}", params
+        conn,
+        "SELECT COUNT(*) AS n FROM socios WHERE activo = 1"
+        + (" AND sede_id = %s" if sede_id is not None else ""),
+        params,
     )[0]["n"]
     prestamos = consultar(
         conn,
@@ -276,6 +279,8 @@ def crear_usuario(conn, usuario, nombre, clave, rol_id, sedes_ids, actor_id):
     nombre = (nombre or "").strip()
     if not usuario or not nombre or not clave:
         raise ReglaNegocio("Usuario, nombre y clave son obligatorios.")
+    if len(clave) < 8:
+        raise ReglaNegocio("La clave debe tener al menos 8 caracteres.")
     if not consultar(conn, "SELECT 1 AS ok FROM roles WHERE id = %s", (rol_id,)):
         raise ReglaNegocio("El rol seleccionado no existe.")
     sedes_ids = list(dict.fromkeys(sedes_ids or []))

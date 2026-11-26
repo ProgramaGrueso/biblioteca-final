@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block titulo %}Cambiar contraseña · Biblioteca Universitaria{% endblock %}
+{% block contenido %}
+<div class="encabezado-pagina">
+  <div>
+    <h1>Cambiar contraseña</h1>
+    <p class="subtitulo">Actualiza la clave de acceso de tu cuenta institucional</p>
+  </div>
+</div>
+
+<section class="tarjeta tarjeta-angosta">
+  <div class="tarjeta-cabecera">
+    <h2>Nueva contraseña</h2>
+    <span class="nota">Mínimo 8 caracteres</span>
+  </div>
+  <form method="post" action="{{ url_for('cuenta_clave') }}" class="formulario">
+    <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+    <div class="campo">
+      <label for="clave_actual">Contraseña actual *</label>
+      <input id="clave_actual" name="clave_actual" type="password" autocomplete="current-password" required autofocus>
+    </div>
+    <div class="form-fila">
+      <div class="campo">
+        <label for="clave_nueva">Nueva contraseña *</label>
+        <input id="clave_nueva" name="clave_nueva" type="password" autocomplete="new-password" required minlength="8" placeholder="mínimo 8 caracteres">
+      </div>
+      <div class="campo">
+        <label for="clave_confirmar">Confirmar nueva contraseña *</label>
+        <input id="clave_confirmar" name="clave_confirmar" type="password" autocomplete="new-password" required minlength="8" placeholder="repite la nueva contraseña">
+      </div>
+    </div>
+    <div class="form-acciones">
+      <button class="boton boton-primario" type="submit">Actualizar contraseña</button>
+    </div>
+  </form>
+</section>
+{% endblock %}

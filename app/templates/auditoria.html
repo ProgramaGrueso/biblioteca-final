@@ -6,7 +6,10 @@
     <h1>Auditoría</h1>
     <p class="subtitulo">Trazabilidad de operaciones en {{ sede_activa.nombre if sede_activa }}</p>
   </div>
-  <span class="sello">{{ total }} registros</span>
+  <div class="acciones">
+    <a class="boton boton-suave boton-pequeno" href="{{ url_for('exportar_reporte', tipo='auditoria') }}">Exportar CSV</a>
+    <span class="sello">{{ total }} registros</span>
+  </div>
 </div>
 
 <form class="buscador" method="get" action="{{ url_for('auditoria') }}">

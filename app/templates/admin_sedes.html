@@ -33,7 +33,8 @@
           <td>{{ s.socios }}</td>
           <td>{% if s.activa %}<span class="insignia insignia-verde">activa</span>{% else %}<span class="insignia insignia-gris">inactiva</span>{% endif %}</td>
           <td>
-            <form method="post" action="{{ url_for('admin_sede_estado', sede_id=s.id) }}">
+            <form method="post" action="{{ url_for('admin_sede_estado', sede_id=s.id) }}"
+                  {% if s.activa %}data-confirmar-titulo="Desactivar sede" data-confirmar="Al desactivar «{{ s.nombre }}», dejará de aparecer como sede seleccionable para nuevos inicios de sesión y en el catálogo público."{% endif %}>
               <input type="hidden" name="_csrf" value="{{ csrf_token }}">
               <input type="hidden" name="activa" value="{{ '0' if s.activa else '1' }}">
               <button class="boton boton-suave boton-pequeno" type="submit">{{ 'Desactivar' if s.activa else 'Activar' }}</button>

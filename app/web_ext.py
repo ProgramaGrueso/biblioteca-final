@@ -83,7 +83,7 @@ def registrar(app, requiere, conexion, sede_activa, usuario_actual, destino_segu
     @requiere("prestamo.registrar")
     def prestamo_renovar(prestamo_id):
         def accion():
-            nueva = ext.renovar(conexion(), prestamo_id, usuario_actual()["id"])
+            nueva = ext.renovar(conexion(), prestamo_id, usuario_actual()["id"], sede_id=_sede_id())
             return f"Préstamo renovado. Nuevo vencimiento: {nueva:%d/%m/%Y}."
         return _hacer(accion, "prestamos", "prestamo_renovar")
 
@@ -107,7 +107,7 @@ def registrar(app, requiere, conexion, sede_activa, usuario_actual, destino_segu
     @requiere("reserva.registrar")
     def reserva_cancelar(reserva_id):
         def accion():
-            ext.cancelar_reserva(conexion(), reserva_id, usuario_actual()["id"])
+            ext.cancelar_reserva(conexion(), reserva_id, usuario_actual()["id"], sede_id=_sede_id())
             return "Reserva cancelada."
         return _hacer(accion, "reservas", "reserva_cancelar")
 
@@ -145,7 +145,7 @@ def registrar(app, requiere, conexion, sede_activa, usuario_actual, destino_segu
             except ValueError:
                 raise ReglaNegocio("Indica un día y una hora válidos.")
             fin = ext.reservar_recurso(conexion(), _entero("recurso_id"), _entero("socio_id"), inicio,
-                                       _entero("minutos"), usuario_actual()["id"])
+                                       _entero("minutos"), usuario_actual()["id"], sede_id=_sede_id())
             return f"Reserva confirmada de {inicio:%H:%M} a {fin:%H:%M}."
         return _hacer(accion, "recursos", "recurso_reservar", dia=dia)
 
@@ -153,7 +153,7 @@ def registrar(app, requiere, conexion, sede_activa, usuario_actual, destino_segu
     @requiere("reserva.registrar")
     def recurso_cancelar(reserva_id):
         def accion():
-            ext.cancelar_reserva_recurso(conexion(), reserva_id, usuario_actual()["id"])
+            ext.cancelar_reserva_recurso(conexion(), reserva_id, usuario_actual()["id"], sede_id=_sede_id())
             return "Reserva cancelada."
         return _hacer(accion, "recursos", "recurso_cancelar", dia=request.form.get("dia", ""))
 

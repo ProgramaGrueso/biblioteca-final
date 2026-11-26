@@ -9,7 +9,7 @@
 </head>
 <body>
 <div class="layout">
-  <aside class="sidebar" id="sidebar">
+  <aside class="sidebar" id="sidebar" aria-label="Navegación principal">
     <div class="marca">
       <img class="marca-logo" src="{{ url_for('static', filename='img/logo.png') }}" alt="Logo de la Biblioteca Universitaria">
       <div>
@@ -20,26 +20,57 @@
     <nav class="menu">
       <p class="menu-titulo">Operación</p>
       {% if tiene('reporte.ver') %}
-      <a href="{{ url_for('panel') }}" class="{{ 'activo' if request.endpoint == 'panel' }}">Panel general</a>
+      <a href="{{ url_for('panel') }}" class="{{ 'activo' if request.endpoint == 'panel' }}">
+        <svg class="menu-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+        <span>Panel general</span>
+      </a>
       {% endif %}
       {% if tiene('catalogo.ver') %}
-      <a href="{{ url_for('catalogo') }}" class="{{ 'activo' if request.endpoint in ['catalogo','libro'] }}">Catálogo</a>
+      <a href="{{ url_for('catalogo') }}" class="{{ 'activo' if request.endpoint in ['catalogo','libro','libro_nuevo','libro_editar'] }}">
+        <svg class="menu-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+        <span>Catálogo</span>
+      </a>
       {% endif %}
       {% if tiene('prestamo.ver') %}
-      <a href="{{ url_for('prestamos') }}" class="{{ 'activo' if request.endpoint == 'prestamos' }}">Préstamos</a>
+      <a href="{{ url_for('prestamos') }}" class="{{ 'activo' if request.endpoint == 'prestamos' }}">
+        <svg class="menu-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+        <span>Préstamos</span>
+        {% if badges and badges.vencidos %}<span class="menu-badge menu-badge-rojo" title="Préstamos vencidos">{{ badges.vencidos }}</span>{% endif %}
+      </a>
+      <a href="{{ url_for('notificaciones') }}" class="{{ 'activo' if request.endpoint == 'notificaciones' }}">
+        <svg class="menu-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+        <span>Notificaciones</span>
+        {% if badges and badges.notificaciones %}<span class="menu-badge menu-badge-acento" title="Avisos pendientes">{{ badges.notificaciones }}</span>{% endif %}
+      </a>
       {% endif %}
       {% if tiene('reserva.ver') %}
-      <a href="{{ url_for('reservas') }}" class="{{ 'activo' if request.endpoint == 'reservas' }}">Reservas de libros</a>
-      <a href="{{ url_for('recursos') }}" class="{{ 'activo' if request.endpoint == 'recursos' }}">Salas y equipos</a>
+      <a href="{{ url_for('reservas') }}" class="{{ 'activo' if request.endpoint == 'reservas' }}">
+        <svg class="menu-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+        <span>Reservas de libros</span>
+      </a>
+      <a href="{{ url_for('recursos') }}" class="{{ 'activo' if request.endpoint == 'recursos' }}">
+        <svg class="menu-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+        <span>Salas y equipos</span>
+      </a>
       {% endif %}
       {% if tiene('multa.gestionar') %}
-      <a href="{{ url_for('multas') }}" class="{{ 'activo' if request.endpoint == 'multas' }}">Multas</a>
+      <a href="{{ url_for('multas') }}" class="{{ 'activo' if request.endpoint == 'multas' }}">
+        <svg class="menu-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+        <span>Multas</span>
+        {% if badges and badges.multas %}<span class="menu-badge menu-badge-rojo" title="Multas pendientes">{{ badges.multas }}</span>{% endif %}
+      </a>
       {% endif %}
       {% if tiene('socio.ver') %}
-      <a href="{{ url_for('socios') }}" class="{{ 'activo' if request.endpoint in ['socios','socio_detalle','socio_nuevo','socio_editar'] }}">Socios</a>
+      <a href="{{ url_for('socios') }}" class="{{ 'activo' if request.endpoint in ['socios','socio_detalle','socio_nuevo','socio_editar'] }}">
+        <svg class="menu-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        <span>Socios</span>
+      </a>
       {% endif %}
       {% if tiene('ia.usar') %}
-      <a href="{{ url_for('asistente') }}" class="{{ 'activo' if request.endpoint == 'asistente' }}">Asistente IA</a>
+      <a href="{{ url_for('asistente') }}" class="{{ 'activo' if request.endpoint == 'asistente' }}">
+        <svg class="menu-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        <span>Asistente IA</span>
+      </a>
       {% endif %}
 
       {% if tiene('catalogo.ver') %}
@@ -56,6 +87,7 @@
       {% endif %}
       {% if tiene('rol.admin') %}
       <a href="{{ url_for('admin_roles') }}" class="{{ 'activo' if request.endpoint == 'admin_roles' }}">Roles y permisos</a>
+      <a href="{{ url_for('admin_ia') }}" class="{{ 'activo' if request.endpoint == 'admin_ia' }}">Índice IA</a>
       {% endif %}
       {% if tiene('sede.admin') %}
       <a href="{{ url_for('admin_sedes') }}" class="{{ 'activo' if request.endpoint == 'admin_sedes' }}">Sedes</a>
@@ -73,10 +105,10 @@
 
   <div class="principal">
     <header class="barra">
-      <button class="hamburguesa" type="button" onclick="document.getElementById('sidebar').classList.toggle('abierta')" aria-label="Abrir menú">☰</button>
+      <button class="hamburguesa" type="button" aria-label="Abrir menú" aria-expanded="false" aria-controls="sidebar">☰</button>
       <div class="barra-sede">
         <span class="etiqueta">Sede activa</span>
-        <form method="post" action="{{ url_for('cambiar_sede') }}" class="selector-sede">
+        <form method="post" action="{{ url_for('cambiar_sede') }}" class="selector-sede" data-sin-bloqueo="1">
           <input type="hidden" name="_csrf" value="{{ csrf_token }}">
           <input type="hidden" name="volver" value="{{ request.path }}">
           <select name="sede_id" onchange="this.form.submit()" aria-label="Cambiar sede">
@@ -87,8 +119,10 @@
         </form>
       </div>
       <div class="barra-usuario">
+        <button class="boton boton-suave boton-tema" type="button" id="btn-tema" aria-label="Cambiar tema">☾</button>
         <span class="usuario-nombre">{{ usuario.nombre }}</span>
         <span class="usuario-rol">{{ usuario.rol }}</span>
+        <a class="boton boton-suave boton-pequeno" href="{{ url_for('cuenta_clave') }}">Clave</a>
         <form method="post" action="{{ url_for('logout') }}">
           <input type="hidden" name="_csrf" value="{{ csrf_token }}">
           <button class="boton boton-suave boton-pequeno" type="submit">Salir</button>
@@ -99,7 +133,7 @@
     <main class="contenido">
       {% with mensajes = get_flashed_messages(with_categories=true) %}
         {% if mensajes %}
-        <div class="avisos">
+        <div class="avisos" role="status" aria-live="polite">
           {% for categoria, mensaje in mensajes %}
           <div class="aviso {{ 'aviso-error' if categoria == 'error' else 'aviso-ok' }}">{{ mensaje }}</div>
           {% endfor %}
@@ -113,14 +147,18 @@
     </footer>
   </div>
 </div>
-<script>
-  document.addEventListener('click', function (e) {
-    const sidebar = document.getElementById('sidebar');
-    if (sidebar && sidebar.classList.contains('abierta') && !sidebar.contains(e.target) && !e.target.closest('.hamburguesa')) {
-      sidebar.classList.remove('abierta');
-    }
-  });
-</script>
+
+<!-- Modal global de confirmación con consecuencias (SIGECQ RT-15 / RT-16) -->
+<dialog id="modal-confirmacion" class="modal-seguro" aria-labelledby="confirm-titulo">
+  <div class="modal-cabecera"><h3 id="confirm-titulo">Confirmar operación</h3></div>
+  <p id="confirm-detalle"></p>
+  <div class="modal-pie">
+    <button type="button" class="boton boton-suave" id="confirm-cancelar">Cancelar</button>
+    <button type="button" class="boton boton-peligro" id="confirm-aceptar">Confirmar</button>
+  </div>
+</dialog>
+
+<script src="{{ url_for('static', filename='js/ui.js') }}"></script>
 {% block scripts %}{% endblock %}
 </body>
 </html>
