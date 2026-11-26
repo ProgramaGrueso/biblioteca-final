@@ -266,9 +266,9 @@ class TestWeb(unittest.TestCase):
         self.assertIn('data-autocompletar', html)
         self.assertIn('img/logo.png', html)
 
-    def test_consulta_ve_reservas_pero_no_multas_ni_reserva(self):
+    def test_consulta_no_ve_reservas_multas_ni_reserva(self):
         self._login("consulta")
-        self.assertEqual(self.client.get("/reservas").status_code, 200)
+        self.assertEqual(self.client.get("/reservas").status_code, 403)
         self.assertEqual(self.client.get("/multas").status_code, 403)
         token = self._token("/reservas")
         r = self.client.post("/recursos/reservar", data={"_csrf": token, "socio_id": 1, "recurso_id": 1,

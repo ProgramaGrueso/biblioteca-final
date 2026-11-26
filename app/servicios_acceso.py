@@ -5,8 +5,6 @@ argumento, devuelven filas como `dict` y levantan `ReglaNegocio` con un mensaje 
 """
 from datetime import date, timedelta
 
-from werkzeug.security import generate_password_hash
-
 from app import servicios as svc
 from app import servicios_ext as ext
 from app.db import consultar, ejecutar
@@ -268,19 +266,6 @@ def editar_cuenta(conn, usuario_id, nombre, rol_id, sedes_ids, socio_id, actor_i
     svc.actualizar_usuario(conn, usuario_id, nombre, rol_id, sedes_ids, activo[0]["activo"], actor_id)
     ejecutar(conn, "UPDATE usuarios SET socio_id = %s WHERE id = %s",
              (socio["id"] if socio else None, usuario_id))
-    conn.commit()
-
-
-def restablecer_clave(conn, usuario_id, clave, actor_id):
-    if len(clave or "") < 8:
-        raise ReglaNegocio("La clave debe tener al menos 8 caracteres.")
-    fila = consultar(conn, "SELECT usuario FROM usuarios WHERE id = %s", (usuario_id,))
-    if not fila:
-        raise ReglaNegocio("El usuario no existe.")
-    ejecutar(conn, "UPDATE usuarios SET clave_hash = %s WHERE id = %s",
-             (generate_password_hash(clave), usuario_id))
-    svc.auditar(conn, actor_id, None, "usuario.clave", "usuario", usuario_id,
-                f"Clave restablecida por el administrador: {fila[0]['usuario']}")
     conn.commit()
 
 

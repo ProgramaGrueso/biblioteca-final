@@ -105,3 +105,14 @@ IF NOT EXISTS (
 )
     CREATE INDEX ix_notificaciones_sede_estado ON notificaciones(sede_id, estado, creada_en DESC);
 GO
+
+GO
+
+-- Acceso por roles: una cuenta de lector se liga a su ficha de socio.
+IF COL_LENGTH('usuarios', 'socio_id') IS NULL
+    ALTER TABLE usuarios ADD socio_id INT NULL REFERENCES socios(id);
+GO
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'ux_usuarios_socio')
+    EXEC('CREATE UNIQUE INDEX ux_usuarios_socio ON usuarios(socio_id) WHERE socio_id IS NOT NULL');
+GO

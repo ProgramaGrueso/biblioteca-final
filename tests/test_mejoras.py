@@ -78,7 +78,7 @@ class TestMejoras(unittest.TestCase):
                 "catalogo.ver", "catalogo.editar", "prestamo.ver", "prestamo.registrar",
                 "prestamo.devolver", "socio.ver", "socio.editar", "usuario.admin",
                 "rol.admin", "sede.admin", "auditoria.ver", "ia.usar", "reporte.ver",
-                "reserva.ver", "reserva.registrar", "multa.gestionar",
+                "reserva.ver", "reserva.registrar", "multa.gestionar", "moroso.ver",
             ]
             for c in codigos:
                 ejecutar(conn, "INSERT INTO permisos (codigo, descripcion) VALUES (%s, %s)", (c, c))
@@ -220,7 +220,7 @@ class TestMejoras(unittest.TestCase):
             self.assertTrue(rc.get_data(as_text=True).startswith("\ufeff"))
 
         c_cons, _ = self._login("consulta")
-        self.assertEqual(c_cons.get("/reportes/exportar/vencidos").status_code, 200)
+        self.assertEqual(c_cons.get("/reportes/exportar/vencidos").status_code, 403)  # la mora ya no la ve Consulta
         self.assertEqual(c_cons.get("/reportes/exportar/multas").status_code, 403)
         self.assertEqual(c_cons.get("/reportes/exportar/auditoria").status_code, 403)
 

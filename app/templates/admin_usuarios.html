@@ -1,6 +1,9 @@
 {% extends "base.html" %}
 {% block titulo %}Usuarios · Biblioteca Universitaria{% endblock %}
 {% block contenido %}
+{% set fu = form_usuario or {} %}
+{% set alta_lectora = (fu.get('rol_id') or 0) in roles_lector %}
+{% set socio_libre_ids = socios_libres|map(attribute='id')|list %}
 <div class="encabezado-pagina">
   <div>
     <h1>Usuarios del personal</h1>
@@ -13,7 +16,6 @@
   <div class="tarjeta-cabecera"><h2>Registrar usuario</h2><span class="nota">La clave se guarda cifrada</span></div>
   <form method="post" class="formulario">
     <input type="hidden" name="_csrf" value="{{ csrf_token }}">
-    {% set fu = form_usuario or {} %}
     <div class="form-fila">
       <div class="campo"><label for="usuario">Usuario *</label><input id="usuario" name="usuario" required placeholder="ej. biblio_arequipa" value="{{ fu.get('usuario', '') }}"></div>
       <div class="campo"><label for="nombre">Nombre completo *</label><input id="nombre" name="nombre" required value="{{ fu.get('nombre', '') }}"></div>
@@ -28,13 +30,25 @@
         </select>
       </div>
     </div>
-    <div class="campo">
+    <div class="campo" id="alta-sedes" {% if alta_lectora %}hidden{% endif %}>
       <label>Sedes asignadas *</label>
       <div class="opciones">
         {% for s in sedes %}
-        <label class="opcion"><input type="checkbox" name="sedes" value="{{ s.id }}" {{ 'checked' if s.id in (fu.get('sedes') or []) }}> {{ s.nombre }}{% if not s.activa %} (inactiva){% endif %}</label>
+        <label class="opcion"><input type="checkbox" name="sedes" value="{{ s.id }}" {{ 'checked' if s.id in (fu.get('sedes') or []) }} {{ 'disabled' if alta_lectora }}> {{ s.nombre }}{% if not s.activa %} (inactiva){% endif %}</label>
         {% endfor %}
       </div>
+      <p class="nota">Obligatorias salvo para roles con portal de lector.</p>
+    </div>
+    <div class="campo" id="alta-socio" {% if not alta_lectora %}hidden{% endif %}>
+      <label for="socio_id">Socio de la biblioteca *</label>
+      <select id="socio_id" name="socio_id" required {{ 'disabled' if not alta_lectora }}>
+        <option value="">Selecciona un socio…</option>
+        {% for s in socios_libres %}
+        <option value="{{ s.id }}" {{ 'selected' if fu.get('socio_id') == s.id }}>{{ s.nombre }} · {{ s.sede }} ({{ s.codigo }})</option>
+        {% endfor %}
+      </select>
+      <p class="nota">La sede de la cuenta se toma del socio elegido. Socios activos sin cuenta: {{ socios_libres|length }}.</p>
+      {% if not socios_libres %}<p class="nota">No hay socios activos sin cuenta: registra primero al socio en «Socios».</p>{% endif %}
     </div>
     <div class="form-acciones"><button class="boton boton-primario" type="submit">Crear usuario</button></div>
   </form>
@@ -44,7 +58,7 @@
   <div class="tarjeta-cabecera"><h2>Usuarios registrados</h2></div>
   <div class="tabla-envoltura">
     <table class="tabla">
-      <thead><tr><th>Usuario</th><th>Nombre</th><th>Sedes</th><th>Rol</th><th>Estado</th><th>Acceso</th></tr></thead>
+      <thead><tr><th>Usuario</th><th>Nombre</th><th>Sedes</th><th>Rol</th><th>Estado</th><th>Acciones</th></tr></thead>
       <tbody>
         {% for u in usuarios %}
         <tr>
@@ -72,6 +86,12 @@
               <input type="hidden" name="activo" value="{{ '0' if u.activo else '1' }}">
               <button class="boton boton-suave boton-pequeno" type="submit">{{ 'Desactivar' if u.activo else 'Activar' }}</button>
             </form>
+            <button type="button" class="boton boton-suave boton-pequeno" data-abrir-modal="modal-editar-{{ u.id }}">Editar</button>
+            <form method="post" action="{{ url_for('admin_usuario_eliminar', usuario_id=u.id) }}">
+              <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+              <button class="boton boton-peligro boton-pequeno" type="submit"
+                      onclick='return confirm({{ ("¿Eliminar la cuenta «" ~ u.usuario ~ "»? Si ya tiene historial (préstamos, auditoría), quedará desactivada en lugar de borrarse.")|tojson }})'>Eliminar</button>
+            </form>
             {% else %}
             <span class="nota">Tu cuenta</span>
             {% endif %}
@@ -86,11 +106,57 @@
 </section>
 
 {% for u in usuarios %}
+{% set lector_actual = u.rol_id in roles_lector %}
+{% set asignadas = (u.sedes_ids or '').split(',') %}
+
+{% if u.id != usuario.id %}
+<dialog id="modal-editar-{{ u.id }}" class="modal-seguro" aria-labelledby="t-editar-{{ u.id }}">
+  <div class="modal-cabecera"><h3 id="t-editar-{{ u.id }}">Editar a {{ u.usuario }}</h3></div>
+  <form method="post" action="{{ url_for('admin_usuario_editar', usuario_id=u.id) }}" class="formulario">
+    <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+    <div class="campo">
+      <label for="editar-nombre-{{ u.id }}">Nombre *</label>
+      <input id="editar-nombre-{{ u.id }}" name="nombre" required value="{{ u.nombre }}">
+    </div>
+    <div class="campo">
+      <label for="editar-rol-{{ u.id }}">Rol *</label>
+      <select id="editar-rol-{{ u.id }}" name="rol_id" class="rol-editar" required>
+        {% for r in roles %}<option value="{{ r.id }}" {{ 'selected' if r.id == u.rol_id }}>{{ r.nombre }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="campo bloque-sedes" {% if lector_actual %}hidden{% endif %}>
+      <label>Sedes asignadas *</label>
+      <div class="opciones">
+        {% for s in sedes %}
+        <label class="opcion"><input type="checkbox" name="sedes" value="{{ s.id }}" {{ 'checked' if (s.id|string) in asignadas }} {{ 'disabled' if lector_actual }}> {{ s.nombre }}{% if not s.activa %} (inactiva){% endif %}</label>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="campo bloque-socio" {% if not lector_actual %}hidden{% endif %}>
+      <label for="editar-socio-{{ u.id }}">Socio de la biblioteca *</label>
+      <select id="editar-socio-{{ u.id }}" name="socio_id" required {{ 'disabled' if not lector_actual }}>
+        {% if not lector_actual or not u.socio_id %}<option value="">Selecciona un socio…</option>{% endif %}
+        {% if u.socio_id and u.socio_id not in socio_libre_ids %}
+        <option value="{{ u.socio_id }}" selected>socio #{{ u.socio_id }}</option>
+        {% endif %}
+        {% for s in socios_libres %}
+        <option value="{{ s.id }}" {{ 'selected' if u.socio_id == s.id }}>{{ s.nombre }} · {{ s.sede }} ({{ s.codigo }})</option>
+        {% endfor %}
+      </select>
+      <p class="nota">La sede se toma del socio. «socio #id» es su socio actual.</p>
+    </div>
+    <div class="modal-pie">
+      <button type="button" class="boton boton-suave" data-cerrar-modal>Cancelar</button>
+      <button type="submit" class="boton boton-primario">Guardar cambios</button>
+    </div>
+  </form>
+</dialog>
+{% endif %}
+
 <dialog id="modal-sedes-{{ u.id }}" class="modal-seguro" aria-labelledby="t-sedes-{{ u.id }}">
   <div class="modal-cabecera"><h3 id="t-sedes-{{ u.id }}">Sedes de {{ u.usuario }}</h3></div>
   <form method="post" action="{{ url_for('admin_usuario_sedes', usuario_id=u.id) }}" class="formulario">
     <input type="hidden" name="_csrf" value="{{ csrf_token }}">
-    {% set asignadas = (u.sedes_ids or '').split(',') %}
     <div class="opciones">
       {% for s in sedes %}
       <label class="opcion"><input type="checkbox" name="sedes" value="{{ s.id }}" {{ 'checked' if (s.id|string) in asignadas }}> {{ s.nombre }}{% if not s.activa %} (inactiva){% endif %}</label>
@@ -108,8 +174,8 @@
   <form method="post" action="{{ url_for('admin_usuario_clave', usuario_id=u.id) }}" class="formulario">
     <input type="hidden" name="_csrf" value="{{ csrf_token }}">
     <div class="campo">
-      <label for="clave-nueva-{{ u.id }}">Nueva contraseña (mínimo 8 caracteres)</label>
-      <input id="clave-nueva-{{ u.id }}" type="password" name="clave_nueva" required minlength="8" autocomplete="new-password">
+      <label for="clave-editar-{{ u.id }}">Nueva contraseña (mínimo 8 caracteres)</label>
+      <input id="clave-editar-{{ u.id }}" type="password" name="clave" required minlength="8" autocomplete="new-password">
     </div>
     <div class="modal-pie">
       <button type="button" class="boton boton-suave" data-cerrar-modal>Cancelar</button>
@@ -118,4 +184,50 @@
   </form>
 </dialog>
 {% endfor %}
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  const rolesLector = {{ roles_lector|tojson }};
+  const esLector = function (valor) { return rolesLector.indexOf(parseInt(valor, 10)) !== -1; };
+
+  // Alta: al elegir un rol con portal de lector se pide un socio (su sede) en lugar de sedes.
+  const selRol = document.getElementById('rol_id');
+  const bloqueSedes = document.getElementById('alta-sedes');
+  const bloqueSocio = document.getElementById('alta-socio');
+  function alternarAlta() {
+    if (!selRol || !bloqueSedes || !bloqueSocio) return;
+    const lector = esLector(selRol.value);
+    bloqueSedes.hidden = lector;
+    bloqueSocio.hidden = !lector;
+    bloqueSedes.querySelectorAll('input[type="checkbox"]').forEach(function (c) { c.disabled = lector; });
+    const selSocio = bloqueSocio.querySelector('select[name="socio_id"]');
+    if (selSocio) selSocio.disabled = !lector;
+  }
+  if (selRol) {
+    selRol.addEventListener('change', alternarAlta);
+    alternarAlta();
+  }
+
+  // Edición: dentro del modal de cada usuario, al cambiar el rol se alternan sedes y socio.
+  document.addEventListener('change', function (e) {
+    const sel = e.target;
+    if (!(sel instanceof HTMLSelectElement) || !sel.classList.contains('rol-editar')) return;
+    const dlg = sel.closest('dialog');
+    if (!dlg) return;
+    const lector = esLector(sel.value);
+    const bs = dlg.querySelector('.bloque-sedes');
+    const bso = dlg.querySelector('.bloque-socio');
+    if (bs) {
+      bs.hidden = lector;
+      bs.querySelectorAll('input[type="checkbox"]').forEach(function (c) { c.disabled = lector; });
+    }
+    if (bso) {
+      bso.hidden = !lector;
+      const selSocio = bso.querySelector('select[name="socio_id"]');
+      if (selSocio) selSocio.disabled = !lector;
+    }
+  });
+})();
+</script>
 {% endblock %}

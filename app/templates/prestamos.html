@@ -8,8 +8,10 @@
   </div>
   <div class="acciones">
     <span class="sello">{{ activos|length }} activos</span>
+    {% if tiene('moroso.ver') %}
     {% if vencidos %}<span class="sello sello-rojo">{{ vencidos|length }} vencidos</span>{% endif %}
     {% if tiene('reporte.ver') %}<a class="boton boton-suave boton-pequeno" href="{{ url_for('exportar_reporte', tipo='vencidos') }}">Exportar vencidos CSV</a>{% endif %}
+    {% endif %}
   </div>
 </div>
 
@@ -58,9 +60,13 @@
   </div>
   {% if activos %}
   <div class="tabs-tabla">
+    {% if tiene('moroso.ver') %}
     <button type="button" class="tab-btn tab-activa" data-tab-estado="todos">Todos ({{ activos|length }})</button>
     <button type="button" class="tab-btn" data-tab-estado="vencido">Vencidos ({{ vencidos|length }})</button>
     <button type="button" class="tab-btn" data-tab-estado="en_plazo">En plazo ({{ activos|length - vencidos|length }})</button>
+    {% else %}
+    <button type="button" class="tab-btn tab-activa" data-tab-estado="todos">En préstamo ({{ activos|length }})</button>
+    {% endif %}
     <input type="search" class="tabs-buscador" data-buscar-tabla placeholder="Filtrar por socio, libro o ejemplar…" aria-label="Filtrar préstamos">
   </div>
   <div class="tabla-envoltura">
@@ -68,17 +74,17 @@
       <thead><tr><th>Socio</th><th>Libro / ejemplar</th><th>Prestado</th><th>Vence</th><th>Estado</th><th>Acción</th></tr></thead>
       <tbody>
         {% for p in activos %}
-        {% set es_vencido = p.dias_atraso and p.dias_atraso > 0 %}
-        <tr class="{{ 'fila-vencida' if es_vencido }}" data-estado="{{ 'vencido' if es_vencido else 'en_plazo' }}">
+        {% set es_vencido = tiene('moroso.ver') and (p.dias_atraso or 0) > 0 %}
+        <tr class="{{ 'fila-vencida' if es_vencido }}" {% if tiene('moroso.ver') %}data-estado="{{ 'vencido' if es_vencido else 'en_plazo' }}"{% endif %}>
           <td><strong>{{ p.socio }}</strong><br><small>{{ p.socio_codigo }} · {{ p.carrera }}</small></td>
           <td>{{ p.titulo }}<br><small>Ejemplar {{ p.ejemplar }}</small></td>
           <td>{{ p.fecha_prestamo|fecha }}</td>
           <td>{{ p.fecha_vencimiento|fecha }}</td>
           <td>
-            {% if p.dias_atraso and p.dias_atraso > 0 %}
+            {% if tiene('moroso.ver') and p.dias_atraso and p.dias_atraso > 0 %}
             <span class="insignia insignia-roja">{{ p.dias_atraso }} días de atraso</span>
             {% else %}
-            <span class="insignia insignia-azul">{{ 'Renovado' if p.renovaciones else 'En plazo' }}</span>
+            <span class="insignia insignia-azul">{{ 'Renovado' if p.renovaciones else ('En plazo' if tiene('moroso.ver') else 'En préstamo') }}</span>
             {% endif %}
           </td>
           <td>

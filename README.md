@@ -67,7 +67,17 @@ PYTHONPATH=. .venv/bin/python -m app.web --port 8095      # http://127.0.0.1:809
 
 Si el contenedor ya existe: `docker start bibliotecafinal-sql` o el atajo `scripts/iniciar.sh`.
 
-**Usuarios de demostración** (clave `demo1234`): `admin` (todas las sedes), `biblio_centro`, `biblio_norte` y `consulta`.
+**Roles y cuentas de prueba** (clave `demo1234` y el código de verificación del login; `PYTHONPATH=. .venv/bin/python scripts/migrar_acceso.py --cuentas` las crea o repara sin tocar las claves ya cambiadas):
+
+| Rol | Cuentas | Qué ve y qué hace |
+|---|---|---|
+| Administrador | `admin` | Todo: usuarios, roles, sedes, auditoría, morosos y multas de todas las sedes. |
+| Encargado de sede | `encargado_centro`, `encargado_norte`, `encargado_aqp` | Opera su sede y es el único, con el administrador, que ve morosos, vencidos, multas y avisos de cobranza. |
+| Bibliotecario | `biblio_centro`, `biblio_norte` | Mostrador: catálogo, préstamos, devoluciones, socios y reservas. No ve morosos ni multas. |
+| Consulta | `consulta` | Catálogo, estadísticas generales y asistente de IA. Sin datos de socios ni préstamos. |
+| Lector | `lector_centro`, `lector_norte`, `lector_aqp` | Portal «Mi cuenta»: sus datos, sus préstamos, reservas y multas; pide libros (se le aparta un ejemplar o entra a la cola) y renueva. Solo ve lo suyo. |
+
+Los roles se editan en *Roles y permisos* (crear, renombrar, cambiar permisos, eliminar los que no tienen usuarios; los 5 del sistema no se borran) y las cuentas en *Usuarios* (alta, editar, restablecer clave, desactivar, eliminar). Una cuenta de lector se liga a un socio y toma su sede. El permiso `moroso.ver` controla la mora y `mi.cuenta` el portal del lector. Toda la información del socio se filtra en el servidor, no solo en la pantalla.
 
 ## Pruebas
 

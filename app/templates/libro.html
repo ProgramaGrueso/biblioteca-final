@@ -100,6 +100,38 @@
       </form>
       {% endif %}
     {% endif %}
+
+    {% if tiene('mi.cuenta') and mi_estado %}
+    <div class="form-prestamo">
+      <h3>Pedir este libro</h3>
+      {% if mi_estado.en_prestamo %}
+      <p class="nota">Ya lo tienes en préstamo. Puedes ver el vencimiento y renovarlo desde <a href="{{ url_for('mi_cuenta') }}">Mi cuenta</a>.</p>
+      {% elif mi_estado.reserva %}
+      <p class="nota">Ya lo pediste ({{ 'apartado' if mi_estado.reserva == 'lista' else 'en cola' }}). Sigue su estado desde <a href="{{ url_for('mi_cuenta') }}">Mi cuenta</a>.</p>
+      {% else %}
+      <form method="post" action="{{ url_for('mi_pedir_libro') }}">
+        <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+        <input type="hidden" name="volver" value="{{ request.path }}">
+        <input type="hidden" name="libro_id" value="{{ libro.id }}">
+        {% if mi_estado.con_multa %}
+        <p class="aviso aviso-error">Tienes una multa pendiente: páyala en el mostrador de tu sede para volver a pedir libros.</p>
+        {% endif %}
+        <div class="form-fila">
+          <button class="boton boton-primario" type="submit" {{ 'disabled' if mi_estado.con_multa }}>
+            {{ 'Reservar (entrar a la cola)' if not libro.disponibles else 'Pedir (apartar ejemplar)' }}
+          </button>
+          <p class="nota">
+            {% if libro.disponibles %}
+            Se aparta un ejemplar de {{ sede_activa.nombre }} a tu nombre: lo recoges en mostrador con tu código de socio y se guarda 3 días.
+            {% else %}
+            No hay ejemplares disponibles en {{ sede_activa.nombre }}: al pedirlo entras a la cola y te avisamos cuando toque tu turno.
+            {% endif %}
+          </p>
+        </div>
+      </form>
+      {% endif %}
+    </div>
+    {% endif %}
   </div>
 </div>
 

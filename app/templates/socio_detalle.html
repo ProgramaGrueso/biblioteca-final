@@ -43,7 +43,7 @@
       <thead><tr><th>Libro</th><th>Ejemplar</th><th>Prestado</th><th>Vence</th><th>Devuelto</th><th>Estado</th></tr></thead>
       <tbody>
         {% for p in historial %}
-        <tr class="{{ 'fila-vencida' if not p.fecha_devolucion and p.fecha_vencimiento and p.fecha_vencimiento < hoy }}">
+        <tr class="{{ 'fila-vencida' if not p.fecha_devolucion and p.fecha_vencimiento and p.fecha_vencimiento < hoy and tiene('moroso.ver') }}">
           <td>{{ p.titulo }}</td>
           <td>{{ p.ejemplar }}</td>
           <td>{{ p.fecha_prestamo|fecha }}</td>

@@ -273,7 +273,7 @@ class TestServicios(unittest.TestCase):
         )
         datos = servicios.verificar_login(self.conn, "tester_a", "clave123")
         self.assertEqual(datos["rol"], "Bibliotecario")
-        self.assertEqual(len(datos["permisos"]), 13)  # 10 originales + reserva.ver, reserva.registrar, multa.gestionar
+        self.assertEqual(len(datos["permisos"]), 11)  # Bibliotecario: mostrador sin auditoría, multas ni morosos (ver migrar_acceso)
         self.assertEqual(len(datos["sedes"]), 2)
 
         with self.assertRaises(servicios.ReglaNegocio):

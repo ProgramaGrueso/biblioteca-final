@@ -1,6 +1,14 @@
 {% extends "base.html" %}
 {% block titulo %}Roles y permisos · Biblioteca Universitaria{% endblock %}
 {% block contenido %}
+<style>
+  .matriz-compacta { max-height: 230px; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+  .form-rol { margin-bottom: .9rem; }
+  .form-rol .campo-nombre { flex: 0 1 150px; min-width: 125px; }
+  .form-rol .campo-desc { flex: 1; min-width: 150px; }
+  .form-rol input[readonly] { background: #f1f5fb; color: var(--texto-suave); cursor: not-allowed; }
+</style>
+{% set roles_sistema = ['Administrador', 'Encargado de sede', 'Bibliotecario', 'Consulta', 'Lector'] %}
 <div class="encabezado-pagina">
   <div>
     <h1>Roles y permisos</h1>
@@ -11,18 +19,69 @@
 
 <div class="aviso aviso-info">Los cambios de permisos se aplican de inmediato en la siguiente petición de cada usuario. Las rutas del servidor comprueban el permiso en cada petición.</div>
 
+<section class="tarjeta">
+  <div class="tarjeta-cabecera">
+    <h2>Nuevo rol</h2>
+    <span class="nota">Se crea sin usuarios; luego asígnalo desde «Usuarios»</span>
+  </div>
+  <form method="post" action="{{ url_for('admin_rol_nuevo') }}" class="formulario">
+    <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+    <div class="form-fila">
+      <div class="campo"><label for="rol-nuevo-nombre">Nombre *</label><input id="rol-nuevo-nombre" name="nombre" required minlength="3" maxlength="50" placeholder="ej. Catalogador"></div>
+      <div class="campo"><label for="rol-nuevo-descripcion">Descripción</label><input id="rol-nuevo-descripcion" name="descripcion" maxlength="200" placeholder="opcional, máx. 200 caracteres"></div>
+    </div>
+    <div class="campo">
+      <label>Permisos iniciales</label>
+      <div class="matriz-permisos matriz-compacta">
+        {% for p in permisos %}
+        <label class="opcion-permiso">
+          <input type="checkbox" name="permisos" value="{{ p.codigo }}">
+          <span><strong>{{ p.codigo }}</strong><small>{{ p.descripcion or '' }}</small></span>
+        </label>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="form-acciones"><button class="boton boton-primario" type="submit">Crear rol</button></div>
+  </form>
+</section>
+
 <div class="rejilla-roles">
   {% for r in roles %}
+  {% set es_sistema = r.nombre in roles_sistema %}
+  {% set en_uso = total_usuarios.get(r.id, 0) %}
   <section class="tarjeta">
     <div class="tarjeta-cabecera">
       <div>
-        <h2>{{ r.nombre }}</h2>
-        <span class="nota">{{ total_usuarios.get(r.id, 0) }} usuario{{ 's' if total_usuarios.get(r.id, 0) != 1 }}</span>
+        <h2>{{ r.nombre }}{% if es_sistema %} <span class="insignia insignia-azul">sistema</span>{% endif %}</h2>
+        <span class="nota">{{ en_uso }} usuario{{ 's' if en_uso != 1 }}</span>
       </div>
+      {% set motivo = 'Rol del sistema: no se puede eliminar.' if es_sistema
+                      else ('Tiene ' ~ en_uso ~ ' usuario(s) asignados: reasigna sus cuentas antes de eliminarlo.' if en_uso else '') %}
+      <form method="post" action="{{ url_for('admin_rol_eliminar', rol_id=r.id) }}" class="form-inline">
+        <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+        <button class="boton boton-peligro boton-pequeno" type="submit"
+                {{ 'disabled' if es_sistema or en_uso }}
+                title="{{ motivo or 'Elimina el rol «' ~ r.nombre ~ '» y todos sus permisos.' }}"
+                onclick='return confirm({{ ("¿Eliminar el rol «" ~ r.nombre ~ "»? Se quitarán sus permisos y la operación no se puede deshacer.")|tojson }})'>Eliminar</button>
+      </form>
     </div>
     {% if r.descripcion %}<p class="nota">{{ r.descripcion }}</p>{% endif %}
+    <form method="post" action="{{ url_for('admin_rol_editar', rol_id=r.id) }}" class="form-fila form-rol">
+      <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+      <div class="campo campo-nombre">
+        <label for="rol-nombre-{{ r.id }}">Nombre *</label>
+        <input id="rol-nombre-{{ r.id }}" name="nombre" value="{{ r.nombre }}" required minlength="3" maxlength="50"
+               {% if es_sistema %}readonly title="Los roles del sistema no se pueden renombrar."{% endif %}>
+      </div>
+      <div class="campo campo-desc">
+        <label for="rol-desc-{{ r.id }}">Descripción</label>
+        <input id="rol-desc-{{ r.id }}" name="descripcion" value="{{ r.descripcion or '' }}" maxlength="200">
+      </div>
+      <button class="boton boton-primario boton-pequeno" type="submit">Guardar rol</button>
+    </form>
     <form method="post" action="{{ url_for('admin_rol_permisos', rol_id=r.id) }}" class="formulario">
       <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+      <p class="nota">Permisos concedidos</p>
       <div class="matriz-permisos">
         {% for p in permisos %}
         <label class="opcion-permiso">
@@ -36,4 +95,10 @@
   </section>
   {% endfor %}
 </div>
+
+{% set p_moroso = (permisos|selectattr('codigo', 'equalto', 'moroso.ver')|list|first) %}
+{% set p_cuenta = (permisos|selectattr('codigo', 'equalto', 'mi.cuenta')|list|first) %}
+{% set desc_moroso = (p_moroso.descripcion if p_moroso else none) %}
+{% set desc_cuenta = (p_cuenta.descripcion if p_cuenta else none) %}
+<p class="nota"><strong>moroso.ver</strong>: {{ desc_moroso or 'ver morosos, préstamos vencidos, multas y avisos de cobranza' }} · <strong>mi.cuenta</strong>: {{ desc_cuenta or 'portal del lector: sus datos, pedir libros y renovar sus préstamos' }}.</p>
 {% endblock %}

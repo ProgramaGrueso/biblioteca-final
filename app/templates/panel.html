@@ -7,7 +7,9 @@
     <p class="subtitulo">Resumen operativo de {{ sede_activa.nombre if sede_activa }} · {{ resumen.get('libros', 0) }} títulos en esta sede</p>
   </div>
   <div class="acciones">
+    {% if tiene('moroso.ver') %}
     <a class="boton boton-suave boton-pequeno" href="{{ url_for('exportar_reporte', tipo='vencidos') }}">Exportar vencidos CSV</a>
+    {% endif %}
     <span class="sello">{{ usuario.rol }}</span>
   </div>
 </div>
@@ -22,10 +24,13 @@
   <a class="kpi kpi-azul kpi-enlace" href="{{ url_for('prestamos') }}"><span class="kpi-numero">{{ resumen.get('prestados', 0) }}</span><span class="kpi-texto">En préstamo</span></a>
   <a class="kpi kpi-enlace" href="{{ url_for('socios') }}"><span class="kpi-numero">{{ resumen.get('socios', 0) }}</span><span class="kpi-texto">Socios activos</span></a>
   <a class="kpi kpi-enlace" href="{{ url_for('prestamos') }}"><span class="kpi-numero">{{ resumen.get('prestamos_activos', 0) }}</span><span class="kpi-texto">Préstamos activos</span></a>
+  {% if tiene('moroso.ver') %}
   <a class="kpi kpi-rojo kpi-enlace" href="{{ url_for('prestamos') }}"><span class="kpi-numero">{{ resumen.get('vencidos', 0) }}</span><span class="kpi-texto">Vencidos</span></a>
+  {% endif %}
 </div>
 
 <div class="dos-columnas">
+  {% if tiene('moroso.ver') %}
   <section class="tarjeta">
     <div class="tarjeta-cabecera">
       <h2>Préstamos vencidos</h2>
@@ -51,7 +56,9 @@
     <p class="vacio">No hay préstamos vencidos en esta sede. Excelente.</p>
     {% endif %}
   </section>
+  {% endif %}
 
+  {% if tiene('socio.ver') %}
   <section class="tarjeta">
     <div class="tarjeta-cabecera">
       <h2>Últimos movimientos</h2>
@@ -73,6 +80,7 @@
     <p class="vacio">Aún no hay movimientos registrados en esta sede.</p>
     {% endif %}
   </section>
+  {% endif %}
 </div>
 
 {% if stats and (stats.por_mes or stats.por_area or stats.por_carrera) %}

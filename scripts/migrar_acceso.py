@@ -93,7 +93,7 @@ def aplicar(conn):
     roles = {r["nombre"]: r["id"] for r in consultar(conn, "SELECT id, nombre FROM roles")}
     permisos = {p["codigo"]: p["id"] for p in consultar(conn, "SELECT id, codigo FROM permisos")}
     for nombre, (_, codigos) in ROLES_SISTEMA.items():
-        deseados = set(permisos) if codigos is None else set(codigos)
+        deseados = (set(permisos) - {"mi.cuenta"}) if codigos is None else set(codigos)  # el personal no usa el portal del lector
         faltan = deseados - set(permisos)
         if faltan:
             raise SystemExit(f"Permisos inexistentes para {nombre}: {sorted(faltan)}")

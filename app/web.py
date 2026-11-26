@@ -382,7 +382,7 @@ def create_app():
         if u and u.get("id"):
             filas = consultar(
                 conexion(),
-                "SELECT u.id, u.usuario, u.nombre, u.rol_id, u.activo, u.clave_hash, r.nombre AS rol "
+                "SELECT u.id, u.usuario, u.nombre, u.rol_id, u.activo, u.clave_hash, u.socio_id, r.nombre AS rol "
                 "FROM usuarios u JOIN roles r ON r.id = u.rol_id WHERE u.id = %s",
                 (u["id"],),
             )
@@ -413,6 +413,7 @@ def create_app():
                     "id": f["id"], "usuario": f["usuario"],
                     "nombre": f["nombre"] or f["usuario"],
                     "rol": f["rol"], "rol_id": f["rol_id"],
+                    "socio_id": f["socio_id"],
                     "permisos": permisos,
                     "sedes": [{"id": s["id"], "nombre": s["nombre"]} for s in sedes],
                 }
@@ -603,7 +604,7 @@ def create_app():
         morosos = tiene("moroso.ver")
         return render_template("panel.html", resumen=_resumen_sede(),
                                vencidos=_prestamos(solo_vencidos=True, limite=10) if morosos else [],
-                               movimientos=_ultimos_movimientos(), stats=stats)
+                               movimientos=_ultimos_movimientos() if tiene("socio.ver") else [], stats=stats)
 
     # -- Catálogo -----------------------------------------------------------
     @app.route("/catalogo")
@@ -952,14 +953,6 @@ def create_app():
                 [int(x) for x in f.getlist("sedes") if x.isdigit()],
                 int(socio) if socio.isdigit() else None, (usuario_actual() or {}).get("id")),
             "Usuario actualizado.", "admin_usuarios")
-
-    @app.route("/admin/usuarios/<int:usuario_id>/clave", methods=["POST"])
-    @requiere("usuario.admin")
-    def admin_usuario_clave(usuario_id):
-        return _admin_accion(
-            lambda: acceso.restablecer_clave(conexion(), usuario_id, request.form.get("clave", ""),
-                                             (usuario_actual() or {}).get("id")),
-            "Clave restablecida.", "admin_usuarios")
 
     @app.route("/admin/usuarios/<int:usuario_id>/eliminar", methods=["POST"])
     @requiere("usuario.admin")

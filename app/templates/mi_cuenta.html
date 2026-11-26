@@ -1,0 +1,203 @@
+{% extends "base.html" %}
+{% block titulo %}Mi cuenta · Biblioteca Universitaria{% endblock %}
+{% block contenido %}
+<div class="encabezado-pagina">
+  <div>
+    <h1>Mi cuenta</h1>
+    <p class="subtitulo">Tu ficha de lector, préstamos, reservas y multas · {{ socio.sede }}</p>
+  </div>
+  <div class="acciones">
+    <a class="boton boton-primario" href="{{ url_for('catalogo') }}">Ir al catálogo</a>
+  </div>
+</div>
+
+{% if datos.multas_pendientes %}
+<div class="aviso aviso-error" role="alert">
+  <strong>Tienes {{ datos.multas_pendientes }} multa{{ 's' if datos.multas_pendientes != 1 }} pendiente{{ 's' if datos.multas_pendientes != 1 }} por un total de S/ {{ datos.multa_total }}.</strong>
+  El pago se realiza en el mostrador de tu sede; mientras tanto no podrás pedir ni apartar más libros.
+</div>
+{% endif %}
+
+<div class="ficha-socio">
+  <section class="tarjeta">
+    <div class="tarjeta-cabecera">
+      <h2>{{ socio.nombre }}</h2>
+      {% if socio.activo %}<span class="insignia insignia-verde">ficha activa</span>
+      {% else %}<span class="insignia insignia-gris">ficha inactiva</span>{% endif %}
+    </div>
+    <dl class="datos-grid">
+      <div><dt>Código</dt><dd>{{ socio.codigo }}</dd></div>
+      <div><dt>DNI</dt><dd>{{ socio.dni }}</dd></div>
+      <div><dt>Carrera</dt><dd>{{ socio.carrera or '—' }}</dd></div>
+      <div><dt>Tipo</dt><dd><span class="chip">{{ socio.tipo }}</span></dd></div>
+      <div><dt>Correo</dt><dd>{{ socio.correo or '—' }}</dd></div>
+      <div><dt>Sede</dt><dd>{{ socio.sede }}</dd></div>
+    </dl>
+    <p class="nota">Muestra tu código de socio al retirar o pagar en mostrador. Si algún dato está desactualizado, avísanos para corregirlo.</p>
+  </section>
+  <div class="tarjeta mini-resumen">
+    <div class="kpi {{ 'kpi-rojo' if datos.activos|length >= 3 else 'kpi-azul' }}">
+      <span class="kpi-numero">{{ datos.activos|length }} / 3</span><span class="kpi-texto">Préstamos activos</span>
+    </div>
+    <div class="kpi {{ 'kpi-verde' if datos.cupo_prestamos else 'kpi-rojo' }}">
+      <span class="kpi-numero">{{ datos.cupo_prestamos }}</span><span class="kpi-texto">Cupo para pedir</span>
+    </div>
+    <div class="kpi {{ 'kpi-rojo' if datos.multas_pendientes else 'kpi-verde' }}">
+      <span class="kpi-numero">{{ datos.multas_pendientes }}</span><span class="kpi-texto">Multas pendientes</span>
+    </div>
+  </div>
+</div>
+
+<section class="tarjeta">
+  <div class="tarjeta-cabecera">
+    <h2>Préstamos activos</h2>
+    <span class="nota">Plazo de 7 días · máximo 3 libros entre préstamos y reservas</span>
+  </div>
+  {% if datos.activos %}
+  <div class="tabla-envoltura">
+    <table class="tabla">
+      <thead><tr><th>Libro</th><th>Ejemplar</th><th>Sede</th><th>Vence</th><th>Estado</th><th>Acción</th></tr></thead>
+      <tbody>
+        {% for p in datos.activos %}
+        <tr class="{{ 'fila-vencida' if p.dias_atraso > 0 }}">
+          <td><a href="{{ url_for('libro', libro_id=p.libro_id) }}"><strong>{{ p.titulo }}</strong></a></td>
+          <td>{{ p.codigo }}</td>
+          <td>{{ p.sede }}</td>
+          <td>{{ p.fecha_vencimiento|fecha }}</td>
+          <td>
+            {% if p.dias_atraso > 0 %}
+            <span class="insignia insignia-roja">{{ p.dias_atraso }} día{{ 's' if p.dias_atraso != 1 }} de atraso</span>
+            {% else %}
+            <span class="insignia insignia-verde">En plazo</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if p.renovable %}
+            <form method="post" action="{{ url_for('mi_renovar', prestamo_id=p.id) }}" class="acciones-fila">
+              <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+              <input type="hidden" name="volver" value="{{ request.path }}">
+              <button class="boton boton-suave boton-pequeno" type="submit" title="Extiende 7 días, una sola vez">Renovar</button>
+            </form>
+            {% elif p.dias_atraso > 0 %}
+            <span class="nota">Vencido: entrégalo cuanto antes en mostrador.</span>
+            {% else %}
+            <span class="nota">Ya usaste tu renovación.</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="vacio">No tienes libros en préstamo ahora mismo. Explora el <a href="{{ url_for('catalogo') }}">catálogo</a> y pide el primero.</p>
+  {% endif %}
+</section>
+
+<section class="tarjeta">
+  <div class="tarjeta-cabecera">
+    <h2>Reservas activas</h2>
+    <span class="nota">{{ datos.reservas|length }} en curso</span>
+  </div>
+  {% if datos.reservas %}
+  <div class="tabla-envoltura">
+    <table class="tabla">
+      <thead><tr><th>Libro</th><th>Sede</th><th>Estado</th><th>Acción</th></tr></thead>
+      <tbody>
+        {% for r in datos.reservas %}
+        <tr>
+          <td>
+            <a href="{{ url_for('libro', libro_id=r.libro_id) }}"><strong>{{ r.titulo }}</strong></a>
+            {% if r.ejemplar %}<br><small>Ejemplar {{ r.ejemplar }}</small>{% endif %}
+          </td>
+          <td>{{ r.sede }}</td>
+          <td>
+            {% if r.estado == 'lista' %}
+            <span class="insignia insignia-verde">Apartado</span><br>
+            <small>Retíralo en mostrador antes del {{ r.vence_el|fecha }}</small>
+            {% else %}
+            <span class="insignia insignia-azul">En cola</span><br>
+            <small>Posición {{ r.posicion }}</small>
+            {% endif %}
+          </td>
+          <td>
+            <form method="post" action="{{ url_for('mi_cancelar_reserva', reserva_id=r.id) }}"
+                  data-confirmar-titulo="Cancelar reserva"
+                  data-confirmar="Se cancelará tu reserva de «{{ r.titulo }}». Si tenías un ejemplar apartado, pasará al siguiente de la cola o volverá a estar disponible.">
+              <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+              <input type="hidden" name="volver" value="{{ request.path }}">
+              <button class="boton boton-suave boton-pequeno" type="submit">Cancelar</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="vacio">No tienes reservas. Si pides un libro sin ejemplares disponibles, entras automáticamente a la cola de espera.</p>
+  {% endif %}
+</section>
+
+{% if datos.multas %}
+<section class="tarjeta">
+  <div class="tarjeta-cabecera">
+    <h2>Multas</h2>
+    <span class="nota">{% if datos.multas_pendientes %}Pendiente: S/ {{ datos.multa_total }}{% else %}Sin multas pendientes{% endif %}</span>
+  </div>
+  <div class="tabla-envoltura">
+    <table class="tabla">
+      <thead><tr><th>Libro</th><th>Atraso</th><th>Monto</th><th>Registrada</th><th>Estado</th></tr></thead>
+      <tbody>
+        {% for m in datos.multas %}
+        <tr class="{{ 'fila-vencida' if not m.pagada }}">
+          <td>{{ m.titulo }}</td>
+          <td>{{ m.dias }} día{{ 's' if m.dias != 1 }}</td>
+          <td><strong>S/ {{ m.monto }}</strong></td>
+          <td>{{ m.creada_en|fecha }}</td>
+          <td>
+            {% if m.pagada %}
+            <span class="insignia insignia-verde">Pagada</span>
+            {% else %}
+            <span class="insignia insignia-roja">Pendiente</span><br><small>Se paga en mostrador</small>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+
+<section class="tarjeta">
+  <div class="tarjeta-cabecera">
+    <h2>Historial reciente</h2>
+    <span class="nota">Últimos {{ datos.historial|length }} préstamos</span>
+  </div>
+  {% if datos.historial %}
+  <div class="tabla-envoltura">
+    <table class="tabla">
+      <thead><tr><th>Libro</th><th>Ejemplar</th><th>Sede</th><th>Prestado</th><th>Devuelto</th><th>Estado</th></tr></thead>
+      <tbody>
+        {% for h in datos.historial %}
+        <tr class="{{ 'fila-vencida' if h.activo and h.fecha_vencimiento < hoy }}">
+          <td><a href="{{ url_for('libro', libro_id=h.libro_id) }}">{{ h.titulo }}</a></td>
+          <td>{{ h.codigo }}</td>
+          <td>{{ h.sede }}</td>
+          <td>{{ h.fecha_prestamo|fecha }}</td>
+          <td>{{ h.fecha_devolucion|fecha }}</td>
+          <td>
+            {% if h.activo %}<span class="insignia insignia-azul">En curso</span>
+            {% else %}<span class="insignia insignia-verde">Devuelto</span>{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="vacio">Todavía no tienes préstamos en tu historial. Cuando pidas un libro, aparecerá aquí.</p>
+  {% endif %}
+</section>
+{% endblock %}
