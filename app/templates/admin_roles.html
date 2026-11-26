@@ -2,10 +2,14 @@
 {% block titulo %}Roles y permisos · Biblioteca Universitaria{% endblock %}
 {% block contenido %}
 <style>
+  .tarjeta-cabecera .insignia { white-space: nowrap; }
   .matriz-compacta { max-height: 230px; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
   .form-rol { margin-bottom: .9rem; }
+  .form-rol .campo-codigo { flex: 0 1 110px; min-width: 100px; }
   .form-rol .campo-nombre { flex: 0 1 150px; min-width: 125px; }
-  .form-rol .campo-desc { flex: 1; min-width: 150px; }
+  .form-rol { flex-wrap: wrap; }
+  .form-rol .campo-desc { flex: 1 1 100%; min-width: 150px; order: 3; }
+  .form-rol .form-acciones, .form-rol .boton-guardar-rol { order: 4; }
   .form-rol input[readonly] { background: #f1f5fb; color: var(--texto-suave); cursor: not-allowed; }
 </style>
 {% set roles_sistema = ['Administrador', 'Encargado de sede', 'Bibliotecario', 'Consulta', 'Lector'] %}
@@ -27,9 +31,10 @@
   <form method="post" action="{{ url_for('admin_rol_nuevo') }}" class="formulario">
     <input type="hidden" name="_csrf" value="{{ csrf_token }}">
     <div class="form-fila">
+      <div class="campo campo-codigo"><label for="rol-nuevo-codigo">Código *</label><input id="rol-nuevo-codigo" name="codigo" required minlength="3" maxlength="20" pattern="[A-Za-z0-9_-]+" placeholder="ej. ROL_06" title="3 a 20 caracteres: letras, números, guion o guion bajo"></div>
       <div class="campo"><label for="rol-nuevo-nombre">Nombre *</label><input id="rol-nuevo-nombre" name="nombre" required minlength="3" maxlength="50" placeholder="ej. Catalogador"></div>
-      <div class="campo"><label for="rol-nuevo-descripcion">Descripción</label><input id="rol-nuevo-descripcion" name="descripcion" maxlength="200" placeholder="opcional, máx. 200 caracteres"></div>
     </div>
+    <div class="campo"><label for="rol-nuevo-descripcion">Descripción</label><textarea id="rol-nuevo-descripcion" name="descripcion" maxlength="200" rows="2" placeholder="opcional, máx. 200 caracteres"></textarea></div>
     <div class="campo">
       <label>Permisos iniciales</label>
       <div class="matriz-permisos matriz-compacta">
@@ -52,22 +57,32 @@
   <section class="tarjeta">
     <div class="tarjeta-cabecera">
       <div>
-        <h2>{{ r.nombre }}{% if es_sistema %} <span class="insignia insignia-azul">sistema</span>{% endif %}</h2>
+        <h2>{{ r.nombre }} <span class="insignia insignia-azul">{{ r.codigo }}</span>{% if es_sistema %} <span class="insignia insignia-azul">sistema</span>{% endif %} <span class="insignia {{ 'insignia-verde' if r.activo else 'insignia-roja' }}">{{ 'Activo' if r.activo else 'Inactivo' }}</span></h2>
         <span class="nota">{{ en_uso }} usuario{{ 's' if en_uso != 1 }}</span>
       </div>
-      {% set motivo = 'Rol del sistema: no se puede eliminar.' if es_sistema
-                      else ('Tiene ' ~ en_uso ~ ' usuario(s) asignados: reasigna sus cuentas antes de eliminarlo.' if en_uso else '') %}
-      <form method="post" action="{{ url_for('admin_rol_eliminar', rol_id=r.id) }}" class="form-inline">
+      {% set motivo = 'Rol del sistema: siempre activo.' if es_sistema
+                      else ('Tiene ' ~ en_uso ~ ' usuario(s) asignados: reasígnalos o desactívalos antes de inactivarlo.' if en_uso and r.activo else '') %}
+      {% if es_sistema %}
+      <span class="nota">Siempre activo</span>
+      {% else %}
+      <form method="post" action="{{ url_for('admin_rol_estado', rol_id=r.id) }}" class="form-inline">
         <input type="hidden" name="_csrf" value="{{ csrf_token }}">
-        <button class="boton boton-peligro boton-pequeno" type="submit"
-                {{ 'disabled' if es_sistema or en_uso }}
-                title="{{ motivo or 'Elimina el rol «' ~ r.nombre ~ '» y todos sus permisos.' }}"
-                onclick='return confirm({{ ("¿Eliminar el rol «" ~ r.nombre ~ "»? Se quitarán sus permisos y la operación no se puede deshacer.")|tojson }})'>Eliminar</button>
+        <input type="hidden" name="activo" value="{{ '0' if r.activo else '1' }}">
+        <button class="boton {{ 'boton-peligro' if r.activo else 'boton-suave' }} boton-pequeno" type="submit"
+                {{ 'disabled' if es_sistema or (en_uso and r.activo) }}
+                title="{{ motivo or ('Inactiva el rol «' ~ r.nombre ~ '». No se borra: conserva historia y auditoría.' if r.activo else 'Reactiva el rol «' ~ r.nombre ~ '».') }}"
+                onclick='return confirm({{ ("¿Inactivar el rol «" ~ r.nombre ~ "»? No se borra: sus permisos y su historia quedan, y deja de poder asignarse." if r.activo else "¿Reactivar el rol «" ~ r.nombre ~ "»?")|tojson }})'>{{ 'Inactivar' if r.activo else 'Activar' }}</button>
       </form>
+      {% endif %}
     </div>
     {% if r.descripcion %}<p class="nota">{{ r.descripcion }}</p>{% endif %}
     <form method="post" action="{{ url_for('admin_rol_editar', rol_id=r.id) }}" class="form-fila form-rol">
       <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+      <div class="campo campo-codigo">
+        <label for="rol-codigo-{{ r.id }}">Código *</label>
+        <input id="rol-codigo-{{ r.id }}" name="codigo" value="{{ r.codigo }}" required minlength="3" maxlength="20" pattern="[A-Za-z0-9_-]+"
+               {% if es_sistema %}readonly title="Los roles del sistema no cambian de código."{% endif %}>
+      </div>
       <div class="campo campo-nombre">
         <label for="rol-nombre-{{ r.id }}">Nombre *</label>
         <input id="rol-nombre-{{ r.id }}" name="nombre" value="{{ r.nombre }}" required minlength="3" maxlength="50"
@@ -75,9 +90,9 @@
       </div>
       <div class="campo campo-desc">
         <label for="rol-desc-{{ r.id }}">Descripción</label>
-        <input id="rol-desc-{{ r.id }}" name="descripcion" value="{{ r.descripcion or '' }}" maxlength="200">
+        <textarea id="rol-desc-{{ r.id }}" name="descripcion" maxlength="200" rows="2">{{ r.descripcion or '' }}</textarea>
       </div>
-      <button class="boton boton-primario boton-pequeno" type="submit">Guardar rol</button>
+      <button class="boton boton-primario boton-pequeno boton-guardar-rol" type="submit">Guardar rol</button>
     </form>
     <form method="post" action="{{ url_for('admin_rol_permisos', rol_id=r.id) }}" class="formulario">
       <input type="hidden" name="_csrf" value="{{ csrf_token }}">

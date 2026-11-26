@@ -77,7 +77,7 @@ Si el contenedor ya existe: `docker start bibliotecafinal-sql` o el atajo `scrip
 | Consulta | `consulta` | Catálogo, estadísticas generales y asistente de IA. Sin datos de socios ni préstamos. |
 | Lector | `lector_centro`, `lector_norte`, `lector_aqp` | Portal «Mi cuenta»: sus datos, sus préstamos, reservas y multas; pide libros (se le aparta un ejemplar o entra a la cola) y renueva. Solo ve lo suyo. |
 
-Los roles se editan en *Roles y permisos* (crear, renombrar, cambiar permisos, eliminar los que no tienen usuarios; los 5 del sistema no se borran) y las cuentas en *Usuarios* (alta, editar, restablecer clave, desactivar, eliminar). Una cuenta de lector se liga a un socio y toma su sede. El permiso `moroso.ver` controla la mora y `mi.cuenta` el portal del lector. Toda la información del socio se filtra en el servidor, no solo en la pantalla.
+Los roles se editan en *Roles y permisos* (alta con código único ROL_XX, edición de código, nombre y descripción, y cambio de permisos). Como en SIGECQ, los roles y las cuentas no se borran: se inactivan (A/I) y conservan historia y auditoría; los 5 roles del sistema siempre están activos y no cambian de código ni de nombre y las cuentas en *Usuarios* (alta, editar, restablecer clave y desactivar). Una cuenta de lector se liga a un socio y toma su sede. El permiso `moroso.ver` controla la mora y `mi.cuenta` el portal del lector. Toda la información del socio se filtra en el servidor, no solo en la pantalla.
 
 ## Pruebas
 

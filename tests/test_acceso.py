@@ -304,37 +304,66 @@ class TestAcceso(unittest.TestCase):
         self.assertIn("S/", c.get("/mi-cuenta").get_data(as_text=True))  # ve su propia multa
 
     # --------------------------------------------------------------- roles (CRUD)
-    def test_crud_de_roles(self):
+    def test_crud_de_roles_al_estilo_sigecq(self):
         c, csrf, _ = self._login("admin")
-        r = self._post(c, csrf, "/admin/roles/nuevo", nombre="Auditor externo",
+        r = self._post(c, csrf, "/admin/roles/nuevo", codigo="ROL_AUD", nombre="Auditor externo",
                        descripcion="Solo lectura", permisos=["catalogo.ver", "reporte.ver"])
         self.assertIn("Rol creado", r.get_data(as_text=True))
         from app.db import conectar, consultar
         conn = conectar(BASE_TEST)
         try:
             rid = consultar(conn, "SELECT id FROM roles WHERE nombre = 'Auditor externo'")[0]["id"]
+            codigo = consultar(conn, "SELECT codigo FROM roles WHERE id = %s", (rid,))[0]["codigo"]
             sistema = consultar(conn, "SELECT id FROM roles WHERE nombre = 'Lector'")[0]["id"]
         finally:
             conn.close()
-        r = self._post(c, csrf, "/admin/roles/nuevo", nombre="Auditor externo", descripcion="", permisos=[])
-        self.assertIn("Ya existe un rol", r.get_data(as_text=True))
-        r = self._post(c, csrf, f"/admin/roles/{rid}/editar", nombre="Auditor", descripcion="Lectura")
+        self.assertEqual(codigo, "ROL_AUD")
+        # Código y nombre únicos; formato del código.
+        r = self._post(c, csrf, "/admin/roles/nuevo", codigo="ROL_AUD", nombre="Otro", descripcion="", permisos=[])
+        self.assertIn("ese código", r.get_data(as_text=True))
+        r = self._post(c, csrf, "/admin/roles/nuevo", codigo="ROL_X2", nombre="Auditor externo", descripcion="", permisos=[])
+        self.assertIn("ese nombre", r.get_data(as_text=True))
+        r = self._post(c, csrf, "/admin/roles/nuevo", codigo="a!", nombre="Raro", descripcion="", permisos=[])
+        self.assertIn("entre 3 y 20 caracteres", r.get_data(as_text=True))
+        r = self._post(c, csrf, "/admin/roles/nuevo", codigo="ROL_MAL", nombre="Mal permiso",
+                       descripcion="", permisos=["permiso.inexistente"])
+        self.assertIn("Permisos inexistentes", r.get_data(as_text=True))
+        # Edición de código y nombre.
+        r = self._post(c, csrf, f"/admin/roles/{rid}/editar", codigo="ROL_AUD2", nombre="Auditor",
+                       descripcion="Lectura")
         self.assertIn("Rol actualizado", r.get_data(as_text=True))
-        r = self._post(c, csrf, f"/admin/roles/{sistema}/editar", nombre="Otro", descripcion="")
+        # Los roles del sistema no cambian de nombre ni de código.
+        r = self._post(c, csrf, f"/admin/roles/{sistema}/editar", codigo="ROL_99", nombre="Otro", descripcion="")
         self.assertIn("no se pueden renombrar", r.get_data(as_text=True))
-        r = self._post(c, csrf, f"/admin/roles/{sistema}/eliminar")
-        self.assertIn("no se pueden eliminar", r.get_data(as_text=True))
-        # Con un usuario asignado no se borra; vacío sí.
+        # SIGECQ: no se borra, se inactiva. Con cuentas activas no se puede inactivar.
         self._post(c, csrf, "/admin/usuarios", usuario="aud1", nombre="Aud Uno", clave="clave1234",
                    rol_id=rid, sedes=[self.s_centro])
-        r = self._post(c, csrf, f"/admin/roles/{rid}/eliminar")
-        self.assertIn("usuario(s) asignados", r.get_data(as_text=True))
+        r = self._post(c, csrf, f"/admin/roles/{rid}/estado", activo="0")
+        self.assertIn("cuenta(s) activas", r.get_data(as_text=True))
         uid = [u for u in self._usuarios() if u["usuario"] == "aud1"][0]["id"]
-        self._post(c, csrf, f"/admin/usuarios/{uid}/eliminar")
-        r = self._post(c, csrf, f"/admin/roles/{rid}/eliminar")
-        self.assertIn("Rol eliminado", r.get_data(as_text=True))
-        # El rol nuevo funciona de verdad: el permiso sale de la matriz, no del nombre.
-        self.assertEqual(c.get("/admin/roles").status_code, 200)
+        self._post(c, csrf, f"/admin/usuarios/{uid}/desactivar")
+        r = self._post(c, csrf, f"/admin/roles/{rid}/estado", activo="0")
+        self.assertIn("Rol inactivado", r.get_data(as_text=True))
+        conn = conectar(BASE_TEST)
+        try:
+            self.assertFalse(consultar(conn, "SELECT activo FROM roles WHERE id = %s", (rid,))[0]["activo"])
+        finally:
+            conn.close()
+        # Un rol inactivo no se puede asignar.
+        r = self._post(c, csrf, "/admin/usuarios", usuario="aud2", nombre="Aud Dos", clave="clave1234",
+                       rol_id=rid, sedes=[self.s_centro])
+        self.assertIn("rol está inactivo", r.get_data(as_text=True))
+        # Se reactiva y vuelve a estar disponible.
+        r = self._post(c, csrf, f"/admin/roles/{rid}/estado", activo="1")
+        self.assertIn("Rol activado", r.get_data(as_text=True))
+        r = self._post(c, csrf, f"/admin/roles/{sistema}/estado", activo="0")
+        self.assertIn("no se pueden inactivar", r.get_data(as_text=True))
+        # Nada se borró: el rol y sus permisos siguen en la base.
+        conn = conectar(BASE_TEST)
+        try:
+            self.assertTrue(consultar(conn, "SELECT 1 AS x FROM roles WHERE id = %s", (rid,)))
+        finally:
+            conn.close()
 
     def _usuarios(self):
         from app.db import conectar, consultar
@@ -376,33 +405,52 @@ class TestAcceso(unittest.TestCase):
         self.assertEqual(c2.get("/mi-cuenta").status_code, 200)
         _, _, vieja = self._login("lector_x", "clave1234")
         self.assertIn("incorrectos", vieja.get_data(as_text=True))
-        # Con historial (el login ya generó auditoría) no se borra: queda desactivada.
-        r = self._post(c, csrf, f"/admin/usuarios/{nuevo['id']}/eliminar")
-        self.assertIn("quedó desactivada", r.get_data(as_text=True))
+        # SIGECQ: la cuenta no se borra; se desactiva y su historia queda.
+        r = self._post(c, csrf, f"/admin/usuarios/{nuevo['id']}/desactivar")
+        self.assertIn("Cuenta desactivada", r.get_data(as_text=True))
         self.assertEqual([u for u in self._usuarios() if u["usuario"] == "lector_x"][0]["activo"], False)
 
     def test_no_se_puede_dejar_sin_administrador(self):
-        c, csrf, _ = self._login("admin")
-        r = self._post(c, csrf, f"/admin/usuarios/{self.u_admin}/eliminar")
-        self.assertIn("propia cuenta", r.get_data(as_text=True))
-        # Un segundo administrador sí permite probar la regla del último.
         from app.db import conectar, consultar
+        c, csrf, _ = self._login("admin")
+        r = self._post(c, csrf, f"/admin/usuarios/{self.u_admin}/desactivar")
+        self.assertIn("propia cuenta", r.get_data(as_text=True))
+        # La ruta de eliminación ya no existe: las cuentas solo se inactivan.
+        self.assertEqual(c.post(f"/admin/usuarios/{self.u_admin}/eliminar",
+                                data={"_csrf": csrf}).status_code, 404)
+        # Con un segundo administrador se prueba la regla del último.
         conn = conectar(BASE_TEST)
         try:
             rol_admin = consultar(conn, "SELECT id FROM roles WHERE nombre = 'Administrador'")[0]["id"]
+            rol_biblio = consultar(conn, "SELECT id FROM roles WHERE nombre = 'Bibliotecario'")[0]["id"]
         finally:
             conn.close()
         self._post(c, csrf, "/admin/usuarios", usuario="admin2", nombre="Admin Dos", clave="clave1234",
                    rol_id=rol_admin, sedes=[self.s_centro])
         a2 = [u for u in self._usuarios() if u["usuario"] == "admin2"][0]["id"]
-        c2, csrf2, _ = self._login("admin2", "clave1234")
-        self._post(c, csrf, f"/admin/usuarios/{a2}/estado", activo="0")  # ahora admin es el único
-        r = self._post(c2, csrf2, f"/admin/usuarios/{self.u_admin}/estado", activo="0")
-        self.assertNotIn("Estado del usuario actualizado", r.get_data(as_text=True))
-        self._post(c, csrf, f"/admin/usuarios/{a2}/estado", activo="1")
-        r = self._post(c, csrf, f"/admin/usuarios/{a2}/eliminar")
-        self.assertTrue("Usuario eliminado" in r.get_data(as_text=True)
-                        or "quedó desactivada" in r.get_data(as_text=True))
+        # admin2 baja a Bibliotecario: admin queda como único administrador.
+        r = self._post(c, csrf, f"/admin/usuarios/{a2}/rol", rol_id=rol_biblio)
+        self.assertIn("actualizado", r.get_data(as_text=True).lower())
+        r = self._post(c, csrf, f"/admin/usuarios/{self.u_admin}/rol", rol_id=rol_biblio)
+        self.assertIn("propio rol", r.get_data(as_text=True))
+        from app.db import conectar, consultar
+        conn = conectar(BASE_TEST)
+        try:
+            rol_actual = consultar(conn, "SELECT r.nombre AS rol FROM usuarios u JOIN roles r "
+                                         "ON r.id = u.rol_id WHERE u.id = %s", (self.u_admin,))[0]["rol"]
+        finally:
+            conn.close()
+        self.assertEqual(rol_actual, "Administrador")
+        r = self._post(c, csrf, f"/admin/usuarios/{a2}/estado", activo="0")
+        from app.db import conectar, consultar
+        conn = conectar(BASE_TEST)
+        try:
+            fila = consultar(conn, "SELECT u.activo, r.nombre AS rol FROM usuarios u JOIN roles r "
+                                   "ON r.id = u.rol_id WHERE u.id = %s", (a2,))[0]
+        finally:
+            conn.close()
+        self.assertFalse(fila["activo"])
+        self.assertEqual(fila["rol"], "Bibliotecario")
 
     def test_permisos_por_rol_son_los_esperados(self):
         from app.db import conectar, consultar

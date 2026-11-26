@@ -170,46 +170,74 @@ def _nombre_rol(nombre):
     return nombre
 
 
-def crear_rol(conn, nombre, descripcion, codigos, actor_id):
+def _codigo_rol(codigo, conn=None, rol_id=None):
+    codigo = (codigo or "").strip().upper()
+    if not 3 <= len(codigo) <= 20 or not all(c.isalnum() or c in "_-" for c in codigo):
+        raise ReglaNegocio("El código del rol debe tener entre 3 y 20 caracteres: letras, números, guion o guion bajo.")
+    if conn and consultar(conn, "SELECT 1 AS x FROM roles WHERE codigo = %s AND id <> %s",
+                          (codigo, rol_id or 0)):
+        raise ReglaNegocio("Ya existe un rol con ese código.")
+    return codigo
+
+
+def crear_rol(conn, codigo, nombre, descripcion, codigos, actor_id):
+    """Alta de rol. Código único (ROL_XX), nombre único, permisos validados y auditoría."""
     nombre = _nombre_rol(nombre)
+    codigo = _codigo_rol(codigo, conn) if (codigo or "").strip() else _codigo_sugerido(conn)
     if consultar(conn, "SELECT 1 AS x FROM roles WHERE nombre = %s", (nombre,)):
         raise ReglaNegocio("Ya existe un rol con ese nombre.")
-    ejecutar(conn, "INSERT INTO roles (nombre, descripcion) VALUES (%s, %s)",
-             (nombre, (descripcion or "").strip()[:200] or None))
-    rol_id = consultar(conn, "SELECT id FROM roles WHERE nombre = %s", (nombre,))[0]["id"]
+    desconocidos = set(codigos or []) - {p["codigo"] for p in consultar(conn, "SELECT codigo FROM permisos")}
+    if desconocidos:
+        raise ReglaNegocio(f"Permisos inexistentes: {', '.join(sorted(desconocidos))}.")
+    ejecutar(conn, "INSERT INTO roles (codigo, nombre, descripcion, activo) VALUES (%s, %s, %s, 1)",
+             (codigo, nombre, (descripcion or "").strip()[:200] or None))
+    rol_id = consultar(conn, "SELECT id FROM roles WHERE codigo = %s", (codigo,))[0]["id"]
     conn.commit()
-    svc.set_permisos_rol(conn, rol_id, codigos, actor_id)
-    svc.auditar(conn, actor_id, None, "rol.crear", "rol", rol_id, f"Rol {nombre}")
+    svc.set_permisos_rol(conn, rol_id, codigos or [], actor_id)
+    svc.auditar(conn, actor_id, None, "rol.crear", "rol", rol_id, f"Rol {codigo} {nombre}")
     return rol_id
 
 
-def actualizar_rol(conn, rol_id, nombre, descripcion, actor_id):
-    actual = consultar(conn, "SELECT nombre FROM roles WHERE id = %s", (rol_id,))
+def _codigo_sugerido(conn):
+    n = consultar(conn, "SELECT COUNT(*) AS n FROM roles")[0]["n"] + 1
+    while consultar(conn, "SELECT 1 AS x FROM roles WHERE codigo = %s", (f"ROL_{n:02d}",)):
+        n += 1
+    return f"ROL_{n:02d}"
+
+
+def actualizar_rol(conn, rol_id, codigo, nombre, descripcion, actor_id):
+    actual = consultar(conn, "SELECT codigo, nombre FROM roles WHERE id = %s", (rol_id,))
     if not actual:
         raise ReglaNegocio("El rol no existe.")
+    sistema = actual[0]["nombre"] in ROLES_SISTEMA
     nombre = _nombre_rol(nombre)
-    if actual[0]["nombre"] in ROLES_SISTEMA and nombre != actual[0]["nombre"]:
-        raise ReglaNegocio("Los roles del sistema no se pueden renombrar.")
+    codigo = _codigo_rol(codigo or actual[0]["codigo"], conn, rol_id)
+    if sistema and (nombre != actual[0]["nombre"] or codigo != actual[0]["codigo"]):
+        raise ReglaNegocio("Los roles del sistema no se pueden renombrar ni cambiar de código.")
     if consultar(conn, "SELECT 1 AS x FROM roles WHERE nombre = %s AND id <> %s", (nombre, rol_id)):
         raise ReglaNegocio("Ya existe un rol con ese nombre.")
-    ejecutar(conn, "UPDATE roles SET nombre = %s, descripcion = %s WHERE id = %s",
-             (nombre, (descripcion or "").strip()[:200] or None, rol_id))
-    svc.auditar(conn, actor_id, None, "rol.editar", "rol", rol_id, f"Rol {nombre}")
+    ejecutar(conn, "UPDATE roles SET codigo = %s, nombre = %s, descripcion = %s WHERE id = %s",
+             (codigo, nombre, (descripcion or "").strip()[:200] or None, rol_id))
+    svc.auditar(conn, actor_id, None, "rol.editar", "rol", rol_id, f"Rol {codigo} {nombre}")
     conn.commit()
 
 
-def eliminar_rol(conn, rol_id, actor_id):
-    fila = consultar(conn, "SELECT nombre FROM roles WHERE id = %s", (rol_id,))
+def cambiar_estado_rol(conn, rol_id, activo, actor_id):
+    """Activa o inactiva un rol (A/I). No se borra: la historia y la auditoría se conservan."""
+    fila = consultar(conn, "SELECT codigo, nombre, activo FROM roles WHERE id = %s", (rol_id,))
     if not fila:
         raise ReglaNegocio("El rol no existe.")
-    if fila[0]["nombre"] in ROLES_SISTEMA:
-        raise ReglaNegocio("Los roles del sistema no se pueden eliminar.")
-    usuarios = consultar(conn, "SELECT COUNT(*) AS n FROM usuarios WHERE rol_id = %s", (rol_id,))[0]["n"]
-    if usuarios:
-        raise ReglaNegocio(f"El rol tiene {usuarios} usuario(s) asignados. Reasígnalos antes de eliminarlo.")
-    ejecutar(conn, "DELETE FROM rol_permiso WHERE rol_id = %s", (rol_id,))
-    ejecutar(conn, "DELETE FROM roles WHERE id = %s", (rol_id,))
-    svc.auditar(conn, actor_id, None, "rol.eliminar", "rol", rol_id, f"Rol {fila[0]['nombre']}")
+    rol = fila[0]
+    if rol["nombre"] in ROLES_SISTEMA and not activo:
+        raise ReglaNegocio("Los roles del sistema no se pueden inactivar.")
+    if not activo:
+        activos = consultar(conn, "SELECT COUNT(*) AS n FROM usuarios WHERE rol_id = %s AND activo = 1",
+                            (rol_id,))[0]["n"]
+        if activos:
+            raise ReglaNegocio(f"El rol tiene {activos} cuenta(s) activas: reasígnalas o desactívalas antes.")
+    ejecutar(conn, "UPDATE roles SET activo = %s WHERE id = %s", (1 if activo else 0, rol_id))
+    svc.auditar(conn, actor_id, None, "rol.activar" if activo else "rol.inactivar", "rol", rol_id,
+                f"Rol {rol['codigo']} {rol['nombre']}")
     conn.commit()
 
 
@@ -220,6 +248,15 @@ def _rol_es_lector(conn, rol_id):
     return bool(consultar(
         conn, "SELECT 1 AS x FROM rol_permiso rp JOIN permisos p ON p.id = rp.permiso_id "
               "WHERE rp.rol_id = %s AND p.codigo = %s", (rol_id, PERMISO_LECTOR)))
+
+
+def _validar_rol_activo(conn, rol_id):
+    fila = consultar(conn, "SELECT nombre, activo FROM roles WHERE id = %s", (rol_id,))
+    if not fila:
+        raise ReglaNegocio("El rol seleccionado no existe.")
+    if not fila[0]["activo"]:
+        raise ReglaNegocio("Ese rol está inactivo: elige uno activo.")
+    return fila[0]["nombre"]
 
 
 def _validar_socio(conn, rol_id, socio_id, usuario_id=None):
@@ -239,6 +276,7 @@ def _validar_socio(conn, rol_id, socio_id, usuario_id=None):
 
 def crear_cuenta(conn, usuario, nombre, clave, rol_id, sedes_ids, socio_id, actor_id):
     """Crea una cuenta (personal o lector). Un lector toma la sede de su socio."""
+    _validar_rol_activo(conn, rol_id)
     socio = _validar_socio(conn, rol_id, socio_id)
     if socio:
         sedes_ids = [socio["sede_id"]]
@@ -250,6 +288,7 @@ def crear_cuenta(conn, usuario, nombre, clave, rol_id, sedes_ids, socio_id, acto
 
 
 def editar_cuenta(conn, usuario_id, nombre, rol_id, sedes_ids, socio_id, actor_id):
+    _validar_rol_activo(conn, rol_id)
     socio = _validar_socio(conn, rol_id, socio_id, usuario_id)
     nombre = (nombre or "").strip()
     if not nombre:
@@ -269,25 +308,18 @@ def editar_cuenta(conn, usuario_id, nombre, rol_id, sedes_ids, socio_id, actor_i
     conn.commit()
 
 
-def eliminar_usuario(conn, usuario_id, actor_id):
-    """Borra la cuenta. Si ya tiene historial (auditoría, préstamos) no se puede: se desactiva."""
-    fila = consultar(conn, "SELECT usuario FROM usuarios WHERE id = %s", (usuario_id,))
+def desactivar_usuario(conn, usuario_id, actor_id):
+    """SIGECQ: una cuenta no se borra, se inactiva (A/I) conservando su historia y auditoría."""
+    fila = consultar(conn, "SELECT usuario, activo FROM usuarios WHERE id = %s", (usuario_id,))
     if not fila:
         raise ReglaNegocio("El usuario no existe.")
+    if not fila[0]["activo"]:
+        raise ReglaNegocio("La cuenta ya está desactivada.")
     if es_ultimo_administrador(conn, usuario_id):
-        raise ReglaNegocio("Es el único administrador activo: no se puede eliminar.")
-    try:
-        ejecutar(conn, "DELETE FROM usuario_sede WHERE usuario_id = %s", (usuario_id,))
-        ejecutar(conn, "DELETE FROM usuarios WHERE id = %s", (usuario_id,))
-        conn.commit()
-    except Exception as error:  # noqa: BLE001
-        conn.rollback()
-        if "REFERENCE" in str(error).upper() or "FOREIGN" in str(error).upper():
-            ejecutar(conn, "UPDATE usuarios SET activo = 0 WHERE id = %s", (usuario_id,))
-            conn.commit()
-            raise ReglaNegocio("La cuenta tiene historial y no se puede borrar: quedó desactivada.") from error
-        raise
-    svc.auditar(conn, actor_id, None, "usuario.eliminar", "usuario", usuario_id, fila[0]["usuario"])
+        raise ReglaNegocio("Es el único administrador activo: no se puede desactivar.")
+    ejecutar(conn, "UPDATE usuarios SET activo = 0 WHERE id = %s", (usuario_id,))
+    svc.auditar(conn, actor_id, None, "usuario.desactivar", "usuario", usuario_id, fila[0]["usuario"])
+    conn.commit()
 
 
 def es_ultimo_administrador(conn, usuario_id):
@@ -295,5 +327,4 @@ def es_ultimo_administrador(conn, usuario_id):
     admins = consultar(
         conn, "SELECT DISTINCT u.id FROM usuarios u JOIN rol_permiso rp ON rp.rol_id = u.rol_id "
               "JOIN permisos p ON p.id = rp.permiso_id WHERE p.codigo = 'usuario.admin' AND u.activo = 1")
-    ids = {a["id"] for a in admins}
-    return ids == {usuario_id}
+    return {a["id"] for a in admins} == {usuario_id}

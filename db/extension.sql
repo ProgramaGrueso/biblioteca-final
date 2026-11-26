@@ -116,3 +116,14 @@ GO
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'ux_usuarios_socio')
     EXEC('CREATE UNIQUE INDEX ux_usuarios_socio ON usuarios(socio_id) WHERE socio_id IS NOT NULL');
 GO
+
+
+GO
+
+-- SIGECQ: los roles son un maestro con código único y estado A/I; nunca se borran.
+IF COL_LENGTH('roles', 'codigo') IS NULL ALTER TABLE roles ADD codigo NVARCHAR(20) NULL;
+GO
+
+IF COL_LENGTH('roles', 'activo') IS NULL
+    ALTER TABLE roles ADD activo BIT NOT NULL CONSTRAINT df_roles_activo DEFAULT 1 WITH VALUES;
+GO

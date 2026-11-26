@@ -954,15 +954,16 @@ def create_app():
                 int(socio) if socio.isdigit() else None, (usuario_actual() or {}).get("id")),
             "Usuario actualizado.", "admin_usuarios")
 
-    @app.route("/admin/usuarios/<int:usuario_id>/eliminar", methods=["POST"])
+    @app.route("/admin/usuarios/<int:usuario_id>/desactivar", methods=["POST"])
     @requiere("usuario.admin")
-    def admin_usuario_eliminar(usuario_id):
+    def admin_usuario_desactivar(usuario_id):
+        """SIGECQ: las cuentas no se borran; se inactivan y su historia queda."""
         if (usuario_actual() or {}).get("id") == usuario_id:
-            flash("No puedes eliminar tu propia cuenta.", "error")
+            flash("No puedes desactivar tu propia cuenta.", "error")
             return redirect(url_for("admin_usuarios"))
         return _admin_accion(
-            lambda: acceso.eliminar_usuario(conexion(), usuario_id, (usuario_actual() or {}).get("id")),
-            "Usuario eliminado.", "admin_usuarios")
+            lambda: acceso.desactivar_usuario(conexion(), usuario_id, (usuario_actual() or {}).get("id")),
+            "Cuenta desactivada.", "admin_usuarios")
 
     # -- Administración: roles y permisos ----------------------------------
     @app.route("/admin/roles")
@@ -999,8 +1000,9 @@ def create_app():
     def admin_rol_nuevo():
         f = request.form
         return _admin_accion(
-            lambda: acceso.crear_rol(conexion(), f.get("nombre", ""), f.get("descripcion", ""),
-                                     f.getlist("permisos"), (usuario_actual() or {}).get("id")),
+            lambda: acceso.crear_rol(conexion(), f.get("codigo", ""), f.get("nombre", ""),
+                                     f.get("descripcion", ""), f.getlist("permisos"),
+                                     (usuario_actual() or {}).get("id")),
             "Rol creado.", "admin_roles")
 
     @app.route("/admin/roles/<int:rol_id>/editar", methods=["POST"])
@@ -1008,16 +1010,18 @@ def create_app():
     def admin_rol_editar(rol_id):
         f = request.form
         return _admin_accion(
-            lambda: acceso.actualizar_rol(conexion(), rol_id, f.get("nombre", ""),
+            lambda: acceso.actualizar_rol(conexion(), rol_id, f.get("codigo", ""), f.get("nombre", ""),
                                           f.get("descripcion", ""), (usuario_actual() or {}).get("id")),
             "Rol actualizado.", "admin_roles")
 
-    @app.route("/admin/roles/<int:rol_id>/eliminar", methods=["POST"])
+    @app.route("/admin/roles/<int:rol_id>/estado", methods=["POST"])
     @requiere("rol.admin")
-    def admin_rol_eliminar(rol_id):
+    def admin_rol_estado(rol_id):
+        activo = request.form.get("activo") == "1"
         return _admin_accion(
-            lambda: acceso.eliminar_rol(conexion(), rol_id, (usuario_actual() or {}).get("id")),
-            "Rol eliminado.", "admin_roles")
+            lambda: acceso.cambiar_estado_rol(conexion(), rol_id, activo,
+                                              (usuario_actual() or {}).get("id")),
+            "Rol activado." if activo else "Rol inactivado.", "admin_roles")
 
     # -- Administración: sedes ---------------------------------------------
     @app.route("/admin/sedes", methods=["GET", "POST"])
@@ -1258,7 +1262,9 @@ def _socios_sin_cuenta():
 
 
 def _roles():
-    return consultar(conexion(), "SELECT id, nombre, descripcion FROM roles ORDER BY nombre")
+    """Maestro de roles para los selectores: se incluyen los inactivos solo si ya tienen cuentas."""
+    return consultar(conexion(), "SELECT id, codigo, nombre, descripcion, activo FROM roles "
+                                 "WHERE activo = 1 OR id IN (SELECT rol_id FROM usuarios) ORDER BY nombre")
 
 
 def _sedes_todas():

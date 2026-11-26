@@ -77,6 +77,17 @@ def aplicar(conn):
                 "CREATE UNIQUE INDEX ux_usuarios_socio ON usuarios(socio_id) WHERE socio_id IS NOT NULL")
     conn.commit()
 
+    # SIGECQ: los roles son un maestro con código único y estado A/I; nunca se borran.
+    cur.execute("IF COL_LENGTH('roles', 'codigo') IS NULL ALTER TABLE roles ADD codigo NVARCHAR(20) NULL")
+    cur.execute("IF COL_LENGTH('roles', 'activo') IS NULL ALTER TABLE roles ADD activo BIT NOT NULL "
+                "CONSTRAINT df_roles_activo DEFAULT 1 WITH VALUES")
+    conn.commit()
+    for i, fila in enumerate(consultar(conn, "SELECT id FROM roles WHERE codigo IS NULL ORDER BY id"), 1):
+        cur.execute("UPDATE roles SET codigo = %s WHERE id = %s", (f"ROL_{i:02d}", fila["id"]))
+    cur.execute("IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'ux_roles_codigo') "
+                "CREATE UNIQUE INDEX ux_roles_codigo ON roles(codigo) WHERE codigo IS NOT NULL")
+    conn.commit()
+
     for codigo, descripcion in PERMISOS_NUEVOS:
         cur.execute("IF NOT EXISTS (SELECT 1 FROM permisos WHERE codigo = %s) "
                     "INSERT INTO permisos (codigo, descripcion) VALUES (%s, %s)",
