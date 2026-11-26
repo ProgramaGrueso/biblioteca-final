@@ -150,6 +150,43 @@ def cuentas_prueba(conn):
     return hechas
 
 
+PREFIJOS_LECTOR = {1: "centro", 2: "norte", 3: "aqp"}
+
+
+def cuentas_lectores(conn, por_sede=10):
+    """Crea hasta `por_sede` cuentas de lector por sede (lector_<sede>_01...), ligadas a socios
+    estudiantes con historial. Idempotente: no repite socios que ya tienen cuenta."""
+    rol = consultar(conn, "SELECT id FROM roles WHERE nombre = 'Lector'")[0]["id"]
+    sedes = [s["id"] for s in consultar(conn, "SELECT id FROM sedes ORDER BY id")]
+    cur = conn.cursor()
+    hechas = []
+    for i, sede_id in enumerate(sedes, 1):
+        prefijo = PREFIJOS_LECTOR.get(i, f"sede{i}")
+        ya = consultar(conn, "SELECT usuario FROM usuarios WHERE usuario LIKE %s", (f"lector_{prefijo}_%",))
+        existentes = {u["usuario"] for u in ya}
+        libres = consultar(
+            conn,
+            "SELECT TOP (%s) s.id, s.codigo, s.nombre FROM socios s LEFT JOIN prestamos p ON p.socio_id = s.id "
+            "WHERE s.sede_id = %s AND s.activo = 1 AND s.tipo = 'estudiante' "
+            "AND NOT EXISTS (SELECT 1 FROM usuarios u WHERE u.socio_id = s.id) "
+            "GROUP BY s.id, s.codigo, s.nombre ORDER BY COUNT(p.id) DESC, s.id",
+            (por_sede, sede_id))
+        n = 0
+        for socio in libres:
+            n += 1
+            usuario = f"lector_{prefijo}_{n:02d}"
+            while usuario in existentes:
+                n += 1
+                usuario = f"lector_{prefijo}_{n:02d}"
+            if n > por_sede:
+                break
+            existentes.add(usuario)
+            _usuario(cur, conn, usuario, socio["nombre"], rol, [sede_id], socio["id"])
+            hechas.append((usuario, socio["codigo"], socio["nombre"], i))
+    cur.close()
+    return hechas
+
+
 if __name__ == "__main__":
     with conectar() as conexion:
         print("Acceso por roles aplicado:", aplicar(conexion))
@@ -157,3 +194,6 @@ if __name__ == "__main__":
             print(f"Cuentas de prueba (clave {CLAVE_PRUEBA}):")
             for usuario, rol, detalle in cuentas_prueba(conexion):
                 print(f"  {usuario:<18} {rol:<18} {detalle}")
+        if "--lectores" in sys.argv:
+            for usuario, codigo, nombre, _ in cuentas_lectores(conexion):
+                print(f"  {usuario:<22} {codigo:<8} {nombre}")

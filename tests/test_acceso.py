@@ -255,6 +255,33 @@ class TestAcceso(unittest.TestCase):
         r = self._post(c, csrf, f"/mi-cuenta/reservas/{ajena}/cancelar")
         self.assertIn("no es tuya", r.get_data(as_text=True))
 
+    def test_lector_solo_pide_libros_de_su_sede_y_ve_la_biblioteca_virtual(self):
+        from app.db import conectar, consultar, ejecutar
+        conn = conectar(BASE_TEST)
+        try:
+            ejecutar(conn, "INSERT INTO libros (ol_key, titulo, autores, area) VALUES ('/w/9','Solo Arequipa','X','Medicina')")
+            solo = consultar(conn, "SELECT id FROM libros WHERE ol_key = '/w/9'")[0]["id"]
+            ejecutar(conn, "INSERT INTO ejemplares (libro_id, sede_id, codigo) VALUES (%s,%s,'AQ-9-1')", (solo, self.s_aqp))
+            conn.commit()
+        finally:
+            conn.close()
+        c, csrf, _ = self._login("lector_centro")
+        self._post(c, csrf, "/mi-cuenta/pedir", libro_id=solo)
+        conn = conectar(BASE_TEST)
+        try:
+            self.assertFalse(consultar(conn, "SELECT 1 AS x FROM reservas WHERE libro_id = %s", (solo,)))
+            self.assertEqual(consultar(conn, "SELECT estado FROM ejemplares WHERE codigo = 'AQ-9-1'")[0]["estado"], "disponible")
+        finally:
+            conn.close()
+        # El socio de Centro tampoco puede sacarlo en el mostrador de Arequipa.
+        cb, csrfb, _ = self._login("biblio_centro")
+        r = self._post(cb, csrfb, "/prestamos/registrar", ejemplar_id=self.ej["LC-1-1"], socio_id=self.u["lector_norte"]["socio_id"])
+        self.assertIn("no pertenece a la sede", r.get_data(as_text=True).lower())
+        # La biblioteca virtual es de todos.
+        for usuario in ("lector_centro", "lector_norte", "lector_aqp"):
+            cl, _, _ = self._login(usuario)
+            self.assertEqual(cl.get("/recursos-virtuales").status_code, 200, usuario)
+
     def test_lector_con_multa_no_puede_pedir(self):
         from app import servicios_ext as ext
         from app.db import conectar, consultar, ejecutar
