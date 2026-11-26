@@ -96,6 +96,10 @@
         <option value="{{ s.id }}" {{ 'selected' if sede_id == s.id }}>{{ s.nombre }}</option>
         {% endfor %}
       </select>
+      <label class="interruptor" title="Mostrar solo títulos con ejemplares disponibles">
+        <input type="checkbox" name="disponibles" value="1" {{ 'checked' if solo_disponibles }}>
+        <span>Solo disponibles</span>
+      </label>
       <button class="boton boton-primario" type="submit">Buscar</button>
     </form>
 
@@ -103,13 +107,15 @@
     <div class="rejilla-libros">
       {% for l in libros %}
       <article class="libro-card">
-        <a class="libro-portada" href="{{ url_for('opac_libro', libro_id=l.id) }}">
+        <a class="libro-portada {{ 'sin-imagen' if not l.portada_url }}" href="{{ url_for('opac_libro', libro_id=l.id) }}">
           {% if l.portada_url %}
           <img src="{{ l.portada_url }}" alt="Portada de {{ l.titulo }}" loading="lazy"
                onerror="this.style.display='none'; this.parentElement.classList.add('sin-imagen');">
-          {% else %}
-          <span class="portada-vacia">📚</span>
           {% endif %}
+          <span class="portada-fallback" aria-hidden="true">
+            <strong>{{ (l.titulo or 'LB')[:2]|upper }}</strong>
+            <small>{{ l.area or 'Catálogo' }}</small>
+          </span>
         </a>
         <div class="libro-cuerpo">
           <h3><a href="{{ url_for('opac_libro', libro_id=l.id) }}">{{ l.titulo }}</a></h3>
@@ -133,11 +139,11 @@
     {% if paginas > 1 %}
     <nav class="paginacion" aria-label="Paginación del catálogo público">
       {% if pagina > 1 %}
-      <a class="boton boton-suave" href="{{ url_for('opac', q=texto or None, area=area or None, sede_id=sede_id, pagina=pagina-1) }}">← Anterior</a>
+      <a class="boton boton-suave" href="{{ url_for('opac', q=texto or None, area=area or None, sede_id=sede_id, disponibles=(1 if solo_disponibles else None), pagina=pagina-1) }}">← Anterior</a>
       {% endif %}
       <span>Página {{ pagina }} de {{ paginas }}</span>
       {% if pagina < paginas %}
-      <a class="boton boton-suave" href="{{ url_for('opac', q=texto or None, area=area or None, sede_id=sede_id, pagina=pagina+1) }}">Siguiente →</a>
+      <a class="boton boton-suave" href="{{ url_for('opac', q=texto or None, area=area or None, sede_id=sede_id, disponibles=(1 if solo_disponibles else None), pagina=pagina+1) }}">Siguiente →</a>
       {% endif %}
     </nav>
     {% endif %}

@@ -277,3 +277,51 @@ Referencia aplicada: `/home/juang/Documents/SIGECQ/SIGECQ_Requerimientos_Funcion
 - `tests.test_mejoras`, `tests.test_servicios`, `tests.test_ia`, `tests.test_web`, `tests.test_extension`: **59/59 OK** (0 skips).
 - `tests.test_seguridad` (incluyendo `test_sigecq_rt05_rt14_y_filtro_disponibles`): **5/5 OK** en 1.833 s.
 - **Total acumulado: 64/64 pruebas en verde.**
+
+
+---
+
+## 11. Auditoría Adversarial Fase 2 (sobre las 7 mejoras y UI SIGECQ)
+
+Ejecución contra el servidor en vivo (`http://127.0.0.1:8095`) y base temporal aislada (`biblioteca_final_test_adv2`).
+
+### Checks en vivo (`http://127.0.0.1:8095`)
+- `GET /login` → `HTTP 200`, `X-Frame-Options: DENY`, `CSP: True`
+- `GET /opac` → `HTTP 200`, `X-Frame-Options: DENY`, `CSP: True`
+- `GET /no-existe-404` → `HTTP 404`, `tiene_sidebar=False`, `X-Frame-Options: DENY`
+
+### Hallazgos confirmados en runtime (9/9) + revisión estática
+
+| ID | Severidad | Hallazgo | Ubicación |
+|---|---|---|---|
+| **ADV2-7** | **Crítico** | **Fuga global de CSV cuando `sede_activa()` es `None`:** si se desactivan todas las sedes de un usuario, `/reportes/exportar/<tipo>` pasa `sede_id=None` y `WHERE (%s IS NULL OR p.sede_id = %s)` exporta datos de **todas** las sedes del sistema. | `app/web_ops.py:55`, `app/servicios_ops.py:155,179,204` |
+| **ADV2-4 / ADV2-5** | **Alto** | **Sesiones previas no se invalidan al cambiar o restablecer contraseña (SIGECQ RT-05/RT-06):** otro navegador/dispositivo con sesión previa sigue obteniendo `HTTP 200` tras `/cuenta/clave` o `/admin/usuarios/<id>/clave`. | `app/web.py:353-395`, `app/web_publico.py:255-310` |
+| **ADV2-1** | **Alto** | **CSV Formula Injection:** títulos/nombres que empiezan con `=`, `+`, `-`, `@` se exportan sin neutralizar en `/reportes/exportar/<tipo>` (riesgo de ejecución de fórmulas en Excel). | `app/servicios_ops.py:46-54,219-225` |
+| **ADV2-2** | **Alto** | **Sin validación de esquema en `portada_url`:** acepta `javascript:alert(1)` o esquemas arbitrarios en lugar de restringir a `http://`, `https://` o `/static/`. | `app/servicios_catalogo.py:63` |
+| **ADV2-3** | **Medio-Alto** | **Password spraying evade `RateLimiter` + crecimiento sin poda en memoria:** 12 intentos fallidos desde la misma IP con distintos usuarios no disparan `HTTP 429` (solo limita por `(ip, usuario)`, no por `ip` global) y `_intentos` nunca purga claves expiradas. | `app/web_publico.py:21-68`, `app/web.py:456` |
+| **ADV2-8** | **Medio** | **Edición cross-sede de metadatos de libro:** un bibliotecario de Sede A puede editar el título/metadatos de un libro que solo tiene ejemplares en Sede B. | `app/web_catalogo.py:78-105` |
+| **ADV2-6** | **Medio** | **SIGECQ RT-14 incumplido en `/admin/usuarios`:** al fallar la creación de usuario (ej. clave < 8), redirige y borra `usuario`, `nombre`, `rol_id` y `sedes` ingresados. | `app/web.py:650-670` |
+| **ADV2-9** | **Medio** | **Desincronización UI en `/opac`:** carece del filtro *"Solo disponibles"* y del placeholder `portada-fallback` que sí existen en `/catalogo`. | `app/web_publico.py:91-188`, `app/templates/opac.html` |
+| **EST-1** | **Medio** | **Fuga de errores SQL internos (SIGECQ RT-08):** `servicios_catalogo.py` incluye `{error}` crudo de pymssql dentro de `ReglaNegocio`. | `app/servicios_catalogo.py:124,170,216,263` |
+| **EST-2** | **Medio** | **Baja de ejemplar sin confirmación (`RT-16`) y `f.submit()` saltando `RT-12`:** en `libro.html` el `<select onchange="this.form.submit()">` da de `baja` sin modal de consecuencias; en `ui.js:97` `f.submit()` tras confirmar omite el deshabilitado anti-doble-envío. | `app/templates/libro.html:125`, `app/static/js/ui.js:97` |
+
+
+---
+
+## 12. Remediación Fase 2 + Código de verificación en Login (`7337`)
+
+### Correcciones aplicadas
+- **ADV2-7 (Crítico):** `exportar_csv` (`app/servicios_ops.py`) y `exportar_reporte` (`app/web_ops.py`) rechazan explícitamente `sede_id is None` (`403`), eliminando la fuga global de datos cuando un usuario no tiene sedes activas.
+- **ADV2-4 / ADV2-5 (SIGECQ RT-05/RT-06):** `app/web.py` guarda `_clave_fp` (huella SHA-256 de `clave_hash`) en sesión y la revalida en `_csrf_y_sede`. Cambiar o restablecer contraseña revoca de inmediato todas las sesiones abiertas en otros dispositivos.
+- **ADV2-1 (CSV Formula Injection):** `_fmt_csv` (`app/servicios_ops.py`) neutraliza celdas que inicien con `=`, `+`, `-`, `@`, `\t`, `\r` anteponiendo `'`.
+- **ADV2-2 (`portada_url`):** `_normalizar_libro` (`app/servicios_catalogo.py`) exige esquema `http://`, `https://` o `/static/`.
+- **ADV2-3 (Password spraying):** `app/web.py` añade un segundo `RateLimiter` global por IP (`10` fallos / 5 min) junto al límite por `(ip, usuario)`.
+- **ADV2-8:** `libro_editar` (`app/web_catalogo.py`) exige pertenencia de al menos un ejemplar a la sede activa si el usuario no tiene `sede.admin`.
+- **ADV2-6 (SIGECQ RT-14):** `/admin/usuarios` re-renderiza con `form_usuario` conservando usuario, nombre, rol y sedes ante error de validación.
+- **ADV2-9:** `/opac` (`app/web_publico.py` + `app/templates/opac.html`) incorpora filtro *"Solo disponibles"* y `portada-fallback` tipográfico.
+- **EST-1 / EST-2:** `app/servicios_catalogo.py` ya no expone errores SQL crudos; `libro.html` + `ui.js` piden confirmación con consecuencias al dar de `baja` un ejemplar y bloquean doble envío tras confirmar.
+- **Capa extra de seguridad en `/login`:** `app/web.py` + `app/templates/login.html` exigen el campo `codigo_acceso` (`7337`, configurable por `LOGIN_ACCESS_CODE`) validado con `hmac.compare_digest`, auditado sin registrar el código en logs.
+
+### Evidencia de verificación
+- **Suite completa (6 módulos):** **64/64 tests OK** en 23.051 s (0 fallos, 0 skips).
+- **Batería adversarial Fase 2 (`auditoria_adversarial_v2.py`):** **9/9 OK — 0 vulnerabilidades confirmadas**.

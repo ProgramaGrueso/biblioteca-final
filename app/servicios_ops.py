@@ -51,7 +51,11 @@ def _fmt_csv(valor):
         return valor.strftime("%Y-%m-%d %H:%M:%S")
     if isinstance(valor, date):
         return valor.strftime("%Y-%m-%d")
-    return str(valor)
+    texto = str(valor)
+    # Neutraliza CSV Formula Injection (Excel/Calc) en celdas que inician con operadores.
+    if texto and texto[0] in ("=", "+", "-", "@", "\t", "\r"):
+        return "'" + texto
+    return texto
 
 
 def _asegurar_notificaciones(conn):
@@ -129,6 +133,8 @@ def estadisticas_panel(conn, sede_id):
 # ---------------------------------------------------------------------------
 def exportar_csv(conn, tipo, sede_id):
     """Genera ``(nombre_archivo, contenido_csv_str)`` con BOM UTF-8."""
+    if sede_id is None:
+        raise ReglaNegocio("No hay una sede activa asignada para exportar.")
     tipo = (tipo or "").strip().lower()
     hoy_str = date.today().isoformat()
 

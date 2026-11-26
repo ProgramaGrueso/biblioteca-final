@@ -98,6 +98,10 @@
         const f = formPendiente;
         formPendiente = null;
         f.dataset.confirmado = '1';
+        f.querySelectorAll('button[type="submit"], button:not([type])').forEach(function (b) {
+          b.disabled = true;
+          b.classList.add('cargando');
+        });
         dlgConfirm.close();
         f.submit();
       });
@@ -107,11 +111,19 @@
   document.addEventListener('submit', function (e) {
     const form = e.target;
     if (!(form instanceof HTMLFormElement)) return;
-    const msg = form.dataset.confirmar;
+    let msg = form.dataset.confirmar;
+    let titulo = form.dataset.confirmarTitulo || 'Confirmar operación';
+    if (!msg && form.dataset.confirmarBaja) {
+      const sel = form.querySelector('select[name="estado"]');
+      if (sel && sel.value === 'baja') {
+        msg = form.dataset.confirmarBaja;
+        titulo = 'Confirmar baja de ejemplar';
+      }
+    }
     if (msg && form.dataset.confirmado !== '1' && dlgConfirm && typeof dlgConfirm.showModal === 'function') {
       e.preventDefault();
       formPendiente = form;
-      if (txtConfirmTitulo) txtConfirmTitulo.textContent = form.dataset.confirmarTitulo || 'Confirmar operación';
+      if (txtConfirmTitulo) txtConfirmTitulo.textContent = titulo;
       if (txtConfirmDetalle) txtConfirmDetalle.textContent = msg;
       dlgConfirm.showModal();
       return;

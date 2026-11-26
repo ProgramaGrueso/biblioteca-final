@@ -135,10 +135,12 @@ class TestMejoras(unittest.TestCase):
             f"DROP DATABASE [{BASE_TEST}]; END"
         )
 
-    def _login(self, usuario, clave="demo1234"):
+    def _login(self, usuario, clave="demo1234", codigo="7337"):
         c = self.app.test_client()
         token = _csrf(c.get("/login").get_data(as_text=True))
-        r = c.post("/login", data={"_csrf": token, "usuario": usuario, "clave": clave}, follow_redirects=True)
+        r = c.post("/login", data={
+            "_csrf": token, "usuario": usuario, "clave": clave, "codigo_acceso": codigo,
+        }, follow_redirects=True)
         return c, _csrf(r.get_data(as_text=True))
 
     # --- 1. CRUD de Catálogo y Ejemplares ---

@@ -93,6 +93,7 @@ def registrar(app, requiere, conexion, sede_activa, usuario_actual, destino_segu
         texto = (request.args.get("q") or "").strip()
         area = (request.args.get("area") or "").strip()
         sede_raw = (request.args.get("sede_id") or "").strip()
+        solo_disponibles = request.args.get("disponibles") == "1"
         try:
             pagina = max(1, int(request.args.get("pagina", "1")))
         except ValueError:
@@ -123,6 +124,8 @@ def registrar(app, requiere, conexion, sede_activa, usuario_actual, destino_segu
         ]
 
         filtros = ["s.activa = 1", "e.estado <> 'baja'"]
+        if solo_disponibles:
+            filtros.append("e.estado = 'disponible'")
         params: list = []
         if sede_id is not None:
             filtros.append("e.sede_id = %s")
@@ -185,6 +188,7 @@ def registrar(app, requiere, conexion, sede_activa, usuario_actual, destino_segu
             sedes=sedes,
             sede_id=sede_id,
             sede_seleccionada=sedes_por_id.get(sede_id) if sede_id is not None else None,
+            solo_disponibles=solo_disponibles,
         )
 
     @app.route("/opac/libro/<int:libro_id>")
@@ -260,6 +264,9 @@ def registrar(app, requiere, conexion, sede_activa, usuario_actual, destino_segu
                     (nuevo_hash, u["id"]),
                 )
                 conexion().commit()
+                import hashlib
+                from flask import session
+                session["_clave_fp"] = hashlib.sha256(nuevo_hash.encode("utf-8")).hexdigest()[:16]
                 _auditar(
                     "usuario.clave_cambiar",
                     "usuario",

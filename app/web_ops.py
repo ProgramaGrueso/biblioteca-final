@@ -54,8 +54,11 @@ def registrar(app, requiere, conexion, sede_activa, usuario_actual, destino_segu
             abort(404)
         if not _tiene(permiso):
             abort(403)
+        sede_id = _sede_id()
+        if sede_id is None:
+            abort(403, description="No tienes una sede activa asignada.")
         try:
-            nombre, contenido = ops.exportar_csv(conexion(), clave, _sede_id())
+            nombre, contenido = ops.exportar_csv(conexion(), clave, sede_id)
         except ReglaNegocio as exc:
             abort(400, description=str(exc))
         return Response(

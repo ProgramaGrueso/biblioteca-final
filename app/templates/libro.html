@@ -122,14 +122,16 @@
             {% if e.estado in ('prestado', 'reservado') %}
               <span class="nota">{{ 'En préstamo' if e.estado == 'prestado' else 'Reservado' }}</span>
             {% elif tiene('catalogo.editar') %}
-              <form method="post" action="{{ url_for('ejemplar_estado', ejemplar_id=e.id) }}" class="form-inline">
+              <form method="post" action="{{ url_for('ejemplar_estado', ejemplar_id=e.id) }}" class="acciones-fila"
+                    data-confirmar-baja="El ejemplar {{ e.codigo }} se dará de baja y dejará de estar disponible para préstamos y en el catálogo público.">
                 <input type="hidden" name="_csrf" value="{{ csrf_token }}">
                 <input type="hidden" name="volver" value="{{ request.path }}">
-                <select name="estado" onchange="this.form.submit()" aria-label="Estado del ejemplar {{ e.codigo }}">
+                <select name="estado" aria-label="Estado del ejemplar {{ e.codigo }}" style="width:auto;padding:.25rem .5rem;font-size:.8rem;">
                   <option value="disponible" {{ 'selected' if e.estado == 'disponible' }}>disponible</option>
                   <option value="en_reparacion" {{ 'selected' if e.estado == 'en_reparacion' }}>en reparación</option>
                   <option value="baja" {{ 'selected' if e.estado == 'baja' }}>baja</option>
                 </select>
+                <button class="boton boton-suave boton-pequeno" type="submit">Aplicar</button>
               </form>
             {% else %}
               <span class="nota">—</span>

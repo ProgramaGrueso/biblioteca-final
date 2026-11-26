@@ -3,9 +3,12 @@
 Todas las funciones reciben una conexión pymssql (`conn`), validan reglas de
 negocio levantando `ReglaNegocio`, registran auditoría y confirman la transacción.
 """
+import logging
+
 from app.db import consultar, ejecutar
 from app.servicios import ReglaNegocio, auditar
 
+log = logging.getLogger("biblioteca.servicios_catalogo")
 ESTADOS_EJEMPLAR_EDITABLES = ("disponible", "en_reparacion", "baja")
 
 
@@ -50,6 +53,10 @@ def _normalizar_libro(datos):
     )
     paginas = _entero_opcional(datos, "paginas", "El número de páginas", minimo=1)
 
+    portada_url = _texto_opcional(datos, "portada_url", 300)
+    if portada_url and not portada_url.startswith(("http://", "https://", "/static/")):
+        raise ReglaNegocio("La URL de portada debe iniciar con http://, https:// o /static/.")
+
     return {
         "titulo": titulo,
         "subtitulo": _texto_opcional(datos, "subtitulo", 400),
@@ -60,7 +67,7 @@ def _normalizar_libro(datos):
         "idioma": _texto_opcional(datos, "idioma", 200),
         "materias": _texto_opcional(datos, "materias"),
         "paginas": paginas,
-        "portada_url": _texto_opcional(datos, "portada_url", 300),
+        "portada_url": portada_url,
         "area": _texto_opcional(datos, "area", 100),
     }
 
@@ -121,7 +128,8 @@ def crear_libro(conn, datos, usuario_id, sede_id):
         raise
     except Exception as error:  # noqa: BLE001
         conn.rollback()
-        raise ReglaNegocio(f"No se pudo crear el libro: {error}") from error
+        log.exception("Error interno al crear libro")
+        raise ReglaNegocio("No se pudo crear el libro. Verifica los datos ingresados.") from error
     finally:
         cur.close()
 
@@ -167,7 +175,8 @@ def actualizar_libro(conn, libro_id, datos, usuario_id, sede_id):
         raise
     except Exception as error:  # noqa: BLE001
         conn.rollback()
-        raise ReglaNegocio(f"No se pudo actualizar el libro: {error}") from error
+        log.exception("Error interno al actualizar libro %s", libro_id)
+        raise ReglaNegocio("No se pudo actualizar el libro. Verifica los datos ingresados.") from error
 
 
 def agregar_ejemplar(conn, libro_id, sede_id, codigo, usuario_id):
@@ -213,7 +222,8 @@ def agregar_ejemplar(conn, libro_id, sede_id, codigo, usuario_id):
         texto_err = str(error)
         if "UNIQUE" in texto_err.upper() or "duplicate" in texto_err.lower():
             raise ReglaNegocio(f"Ya existe un ejemplar con el código '{codigo}'.") from error
-        raise ReglaNegocio(f"No se pudo agregar el ejemplar: {error}") from error
+        log.exception("Error interno al agregar ejemplar")
+        raise ReglaNegocio("No se pudo agregar el ejemplar.") from error
     finally:
         cur.close()
 
@@ -260,4 +270,5 @@ def cambiar_estado_ejemplar(conn, ejemplar_id, nuevo_estado, usuario_id, sede_id
         raise
     except Exception as error:  # noqa: BLE001
         conn.rollback()
-        raise ReglaNegocio(f"No se pudo actualizar el estado del ejemplar: {error}") from error
+        log.exception("Error interno al actualizar estado de ejemplar %s", ejemplar_id)
+        raise ReglaNegocio("No se pudo actualizar el estado del ejemplar.") from error

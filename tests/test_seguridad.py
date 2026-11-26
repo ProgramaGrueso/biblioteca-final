@@ -144,10 +144,12 @@ class TestSeguridadYRegresion(unittest.TestCase):
             f"DROP DATABASE [{BASE_TEST}]; END"
         )
 
-    def _login(self, usuario, clave="demo1234"):
+    def _login(self, usuario, clave="demo1234", codigo="7337"):
         client = self.app.test_client()
         token = _csrf(client.get("/login").get_data(as_text=True))
-        resp = client.post("/login", data={"_csrf": token, "usuario": usuario, "clave": clave}, follow_redirects=True)
+        resp = client.post("/login", data={
+            "_csrf": token, "usuario": usuario, "clave": clave, "codigo_acceso": codigo,
+        }, follow_redirects=True)
         return client, _csrf(resp.get_data(as_text=True))
 
     def test_bloqueo_idor_cross_sede(self):
@@ -237,10 +239,20 @@ class TestSeguridadYRegresion(unittest.TestCase):
 
         token = _csrf(c.get("/login").get_data(as_text=True))
         r_login = c.post("/login", data={
-            "_csrf": token, "usuario": "admin", "clave": "demo1234", "next": "/\\evil.com"
+            "_csrf": token, "usuario": "admin", "clave": "demo1234",
+            "codigo_acceso": "7337", "next": "/\\evil.com"
         }, follow_redirects=False)
         self.assertNotIn("evil.com", r_login.headers.get("Location", ""))
         self.assertIn("/panel", r_login.headers.get("Location", ""))
+
+        # Código de verificación obligatorio (7337)
+        c_bad = self.app.test_client()
+        t_bad = _csrf(c_bad.get("/login").get_data(as_text=True))
+        r_bad = c_bad.post("/login", data={
+            "_csrf": t_bad, "usuario": "admin", "clave": "demo1234", "codigo_acceso": "0000"
+        }, follow_redirects=False)
+        self.assertEqual(r_bad.status_code, 200)
+        self.assertIn("incorrectos", r_bad.get_data(as_text=True).lower())
 
     def test_sigecq_rt05_rt14_y_filtro_disponibles(self):
         # SIGECQ RT-05: expiración por inactividad cierra la sesión

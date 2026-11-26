@@ -9,6 +9,8 @@ y el recomendador/asistente de ``ia`` (agente B).
 from __future__ import annotations
 
 import argparse
+import hashlib
+import hmac
 import logging
 import os
 import re
@@ -43,6 +45,14 @@ log = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 # Utilidades de sesión, permisos y conexión
 # ---------------------------------------------------------------------------
+def _huella_clave(clave_hash: str) -> str:
+    return hashlib.sha256((clave_hash or "").encode("utf-8")).hexdigest()[:16]
+
+
+def _codigo_acceso_esperado() -> str:
+    return os.environ.get("LOGIN_ACCESS_CODE", "7337").strip()
+
+
 def _clave_secreta() -> str:
     """SECRET_KEY desde el entorno o una clave aleatoria persistida en data/."""
     clave = os.environ.get("SECRET_KEY") or os.environ.get("FLASK_SECRET_KEY")
@@ -366,18 +376,22 @@ def create_app():
                 u = None
             else:
                 session["_ultimo_ts"] = ahora
-        # SIGECQ RT-06: revalidar usuario activo, permisos y sedes contra la BD en cada petición.
+        # SIGECQ RT-06: revalidar usuario activo, contraseña vigente, permisos y sedes contra la BD.
         if u and u.get("id"):
             filas = consultar(
                 conexion(),
-                "SELECT u.id, u.usuario, u.nombre, u.rol_id, u.activo, r.nombre AS rol "
+                "SELECT u.id, u.usuario, u.nombre, u.rol_id, u.activo, u.clave_hash, r.nombre AS rol "
                 "FROM usuarios u JOIN roles r ON r.id = u.rol_id WHERE u.id = %s",
                 (u["id"],),
             )
-            if not filas or not filas[0]["activo"]:
+            fp_actual = _huella_clave(filas[0]["clave_hash"]) if filas else ""
+            fp_sesion = session.get("_clave_fp") or ""
+            if not filas or not filas[0]["activo"] or (fp_sesion and not hmac.compare_digest(fp_sesion, fp_actual)):
                 session.clear()
             else:
                 f = filas[0]
+                if not fp_sesion:
+                    session["_clave_fp"] = fp_actual
                 permisos = sorted(
                     p["codigo"] for p in consultar(
                         conexion(),
@@ -490,6 +504,7 @@ def create_app():
         return redirect(url_for("panel") if usuario_actual() else url_for("login"))
 
     limitador_login = web_publico.RateLimiter(max_intentos=5, ventana_seg=300)
+    limitador_ip = web_publico.RateLimiter(max_intentos=10, ventana_seg=300)
     app.extensions["login_rate_limiter"] = limitador_login
 
     @app.route("/login", methods=["GET", "POST"])
@@ -500,22 +515,32 @@ def create_app():
         if request.method == "POST":
             usuario = (request.form.get("usuario") or "").strip()
             clave = request.form.get("clave") or ""
-            llave = f"{request.remote_addr or 'local'}:{usuario.lower()}"
-            espera = limitador_login.bloqueado(llave)
+            codigo_acceso = (request.form.get("codigo_acceso") or "").strip()
+            ip = request.remote_addr or "local"
+            llave = f"{ip}:{usuario.lower()}"
+            llave_ip = f"ip:{ip}"
+            espera = max(limitador_login.bloqueado(llave), limitador_ip.bloqueado(llave_ip))
             if espera > 0:
                 _auditar("login.bloqueado", "usuario", None, f"Rate limit para {usuario} ({espera}s)")
                 error = f"Demasiados intentos fallidos. Espera {espera} segundos e intenta nuevamente."
                 return render_template("login.html", error=error, next=request.args.get("next", "")), 429
+            codigo_valido = hmac.compare_digest(codigo_acceso, _codigo_acceso_esperado())
             datos = None
-            try:
-                datos = svc.verificar_login(conexion(), usuario, clave)
-            except ReglaNegocio as exc:
-                error = str(exc)
-            except Exception:
-                log.exception("Error de login")
-                error = "No se pudo validar el acceso. Verifica la base de datos."
+            if codigo_valido:
+                try:
+                    datos = svc.verificar_login(conexion(), usuario, clave)
+                except ReglaNegocio as exc:
+                    error = str(exc)
+                except Exception:
+                    log.exception("Error de login")
+                    error = "No se pudo validar el acceso. Verifica la base de datos."
+            else:
+                _auditar("login.fallido", "usuario", None, f"Código de verificación inválido para {usuario}")
             if datos:
                 limitador_login.limpiar(llave)
+                limitador_ip.limpiar(llave_ip)
+                hash_fila = consultar(conexion(), "SELECT clave_hash FROM usuarios WHERE id = %s", (datos["id"],))
+                clave_fp = _huella_clave(hash_fila[0]["clave_hash"]) if hash_fila else ""
                 session.clear()
                 session["usuario"] = {
                     "id": datos["id"], "usuario": datos["usuario"],
@@ -525,6 +550,7 @@ def create_app():
                     "sedes": [{"id": s["id"], "nombre": s["nombre"]} for s in (datos.get("sedes") or [])],
                 }
                 session["_csrf"] = secrets.token_urlsafe(32)
+                session["_clave_fp"] = clave_fp
                 ahora = time.time()
                 session["_inicio_ts"] = ahora
                 session["_ultimo_ts"] = ahora
@@ -534,7 +560,8 @@ def create_app():
                 )
                 return redirect(destino)
             limitador_login.registrar_fallo(llave)
-            error = error or "Usuario o contraseña incorrectos."
+            limitador_ip.registrar_fallo(llave_ip)
+            error = error or "Usuario, contraseña o código de verificación incorrectos."
         return render_template("login.html", error=error, next=request.args.get("next", ""))
 
     @app.route("/logout", methods=["POST"])
@@ -774,18 +801,27 @@ def create_app():
     @app.route("/admin/usuarios", methods=["GET", "POST"])
     @requiere("usuario.admin")
     def admin_usuarios():
+        form_usuario = {}
         if request.method == "POST":
+            usuario = (request.form.get("usuario") or "").strip()
+            nombre = (request.form.get("nombre") or "").strip()
+            clave = request.form.get("clave") or ""
+            rol_raw = request.form.get("rol_id", "0")
+            sedes_raw = request.form.getlist("sedes")
+            form_usuario = {
+                "usuario": usuario, "nombre": nombre,
+                "rol_id": int(rol_raw) if rol_raw.isdigit() else 0,
+                "sedes": [int(x) for x in sedes_raw if x.isdigit()],
+            }
             try:
-                usuario = (request.form.get("usuario") or "").strip()
-                nombre = (request.form.get("nombre") or "").strip()
-                clave = request.form.get("clave") or ""
-                rol_id = int(request.form.get("rol_id", "0"))
-                sedes_ids = [int(x) for x in request.form.getlist("sedes") if x.isdigit()]
+                rol_id = form_usuario["rol_id"]
+                sedes_ids = form_usuario["sedes"]
                 if not usuario or not nombre or not clave or not rol_id or not sedes_ids:
                     raise ReglaNegocio("Completa usuario, nombre, clave, rol y al menos una sede.")
                 svc.crear_usuario(conexion(), usuario, nombre, clave, rol_id, sedes_ids,
                                   (usuario_actual() or {}).get("id"))
                 flash(f"Usuario «{usuario}» creado.", "ok")
+                return redirect(url_for("admin_usuarios"))
             except ReglaNegocio as exc:
                 conexion().rollback()
                 flash(str(exc), "error")
@@ -793,9 +829,9 @@ def create_app():
                 conexion().rollback()
                 log.exception("Error al crear usuario")
                 flash("No se pudo crear el usuario.", "error")
-            return redirect(url_for("admin_usuarios"))
         return render_template("admin_usuarios.html", usuarios=_usuarios(),
-                               roles=_roles(), sedes=_sedes_todas())
+                               roles=_roles(), sedes=_sedes_todas(),
+                               form_usuario=form_usuario)
 
     @app.route("/admin/usuarios/<int:usuario_id>/rol", methods=["POST"])
     @requiere("usuario.admin")

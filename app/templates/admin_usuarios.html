@@ -13,9 +13,10 @@
   <div class="tarjeta-cabecera"><h2>Registrar usuario</h2><span class="nota">La clave se guarda cifrada</span></div>
   <form method="post" class="formulario">
     <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+    {% set fu = form_usuario or {} %}
     <div class="form-fila">
-      <div class="campo"><label for="usuario">Usuario *</label><input id="usuario" name="usuario" required placeholder="ej. biblio_arequipa"></div>
-      <div class="campo"><label for="nombre">Nombre completo *</label><input id="nombre" name="nombre" required></div>
+      <div class="campo"><label for="usuario">Usuario *</label><input id="usuario" name="usuario" required placeholder="ej. biblio_arequipa" value="{{ fu.get('usuario', '') }}"></div>
+      <div class="campo"><label for="nombre">Nombre completo *</label><input id="nombre" name="nombre" required value="{{ fu.get('nombre', '') }}"></div>
     </div>
     <div class="form-fila">
       <div class="campo"><label for="clave">Clave inicial *</label><input id="clave" name="clave" type="password" required minlength="8" placeholder="mínimo 8 caracteres"></div>
@@ -23,7 +24,7 @@
         <label for="rol_id">Rol *</label>
         <select id="rol_id" name="rol_id" required>
           <option value="">Selecciona…</option>
-          {% for r in roles %}<option value="{{ r.id }}">{{ r.nombre }}</option>{% endfor %}
+          {% for r in roles %}<option value="{{ r.id }}" {{ 'selected' if fu.get('rol_id') == r.id }}>{{ r.nombre }}</option>{% endfor %}
         </select>
       </div>
     </div>
@@ -31,7 +32,7 @@
       <label>Sedes asignadas *</label>
       <div class="opciones">
         {% for s in sedes %}
-        <label class="opcion"><input type="checkbox" name="sedes" value="{{ s.id }}"> {{ s.nombre }}{% if not s.activa %} (inactiva){% endif %}</label>
+        <label class="opcion"><input type="checkbox" name="sedes" value="{{ s.id }}" {{ 'checked' if s.id in (fu.get('sedes') or []) }}> {{ s.nombre }}{% if not s.activa %} (inactiva){% endif %}</label>
         {% endfor %}
       </div>
     </div>

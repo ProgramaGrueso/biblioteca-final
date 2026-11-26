@@ -73,10 +73,10 @@ class TestWeb(unittest.TestCase):
         self.assertIsNotNone(encontrado, f"No se encontró token CSRF en {ruta}")
         return encontrado.group(1)
 
-    def _login(self, usuario, clave="demo1234"):
+    def _login(self, usuario, clave="demo1234", codigo="7337"):
         token = self._token("/login")
         return self.client.post("/login", data={
-            "_csrf": token, "usuario": usuario, "clave": clave,
+            "_csrf": token, "usuario": usuario, "clave": clave, "codigo_acceso": codigo,
         })
 
     def _sesion(self):

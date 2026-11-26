@@ -81,6 +81,17 @@ def registrar(app, requiere, conexion, sede_activa, usuario_actual, destino_segu
         datos = svc.libro(conexion(), libro_id)
         if not datos:
             abort(404)
+        u = usuario_actual() or {}
+        if "sede.admin" not in set(u.get("permisos") or []):
+            sede_id = _sede_id()
+            from app.db import consultar
+            en_sede = sede_id is not None and bool(consultar(
+                conexion(),
+                "SELECT 1 AS ok FROM ejemplares WHERE libro_id = %s AND sede_id = %s",
+                (libro_id, sede_id),
+            ))
+            if not en_sede:
+                abort(403)
         areas = svc.areas(conexion())
         if request.method == "POST":
             try:
