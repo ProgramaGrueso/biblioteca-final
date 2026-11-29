@@ -135,7 +135,7 @@ def registrar(app, requiere, conexion, sede_activa, usuario_actual, destino_segu
         return redirect(destino_seguro(request.form.get("volver"), url_for("notificaciones")))
 
     @app.route("/notificaciones/<int:notif_id>/estado", methods=["POST"])
-    @requiere("prestamo.registrar")
+    @requiere("moroso.ver")
     def notificacion_estado(notif_id):
         estado = (request.form.get("estado") or "").strip()
         try:

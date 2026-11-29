@@ -71,7 +71,7 @@
           <td>
             <form method="post" action="{{ url_for('admin_usuario_rol', usuario_id=u.id) }}" class="form-inline" data-sin-bloqueo="1">
               <input type="hidden" name="_csrf" value="{{ csrf_token }}">
-              <select name="rol_id" onchange="this.form.submit()" aria-label="Cambiar rol de {{ u.usuario }}">
+              <select name="rol_id" data-actual="{{ u.rol_id }}" onchange="if (confirm('¿Cambiar el rol de {{ u.usuario }}? Los permisos cambian de inmediato.')) { this.form.submit(); } else { this.value = this.dataset.actual; }" aria-label="Cambiar rol de {{ u.usuario }}">
                 {% for r in roles %}{% if r.activo or r.id == u.rol_id %}<option value="{{ r.id }}" {{ 'selected' if r.id == u.rol_id }}>{{ r.codigo }} · {{ r.nombre }}{% if not r.activo %} (inactivo){% endif %}</option>{% endif %}{% endfor %}
               </select>
             </form>

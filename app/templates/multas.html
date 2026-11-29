@@ -20,7 +20,7 @@
           <td><a href="{{ url_for('socio_detalle', socio_id=m.socio_id) }}">{{ m.socio }}</a><br><small>{{ m.codigo }}</small></td>
           <td>{{ m.titulo }}</td><td>{{ m.dias }} día{{ 's' if m.dias != 1 }}</td><td><strong>S/ {{ m.monto }}</strong></td>
           <td>{% if m.pagada %}<span class="insignia insignia-verde">Pagada {{ m.pagada_en|fecha }}</span>{% else %}<span class="insignia insignia-roja">Pendiente</span>{% endif %}</td>
-          <td><div class="acciones-fila">{% if not m.pagada %}<form method="post" action="{{ url_for('multa_cobrar', multa_id=m.id) }}"
+          <td><div class="acciones-fila">{% if not m.pagada and tiene('multa.gestionar') %}<form method="post" action="{{ url_for('multa_cobrar', multa_id=m.id) }}"
             data-confirmar-titulo="Confirmar cobro de multa"
             data-confirmar="Se registrará el pago de S/ {{ m.monto }} para {{ m.socio }} y se levantará su bloqueo para nuevos préstamos.">
             <input type="hidden" name="_csrf" value="{{ csrf_token }}">

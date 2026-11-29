@@ -265,6 +265,11 @@ def cambiar_estado_ejemplar(conn, ejemplar_id, nuevo_estado, usuario_id, sede_id
             ejemplar_id,
             f"Ejemplar {ejemplar['codigo']}: {ejemplar['estado']} -> {nuevo_estado}",
         )
+        if nuevo_estado == "disponible":
+            # Si hay cola de reservas para el libro, el ejemplar reparado se aparta al primero.
+            conn.commit()
+            from app import servicios_ext as ext
+            ext._apartar_a_siguiente(conn, ejemplar_id, ejemplar["libro_id"], sede_id)
     except ReglaNegocio:
         conn.rollback()
         raise

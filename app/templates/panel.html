@@ -21,9 +21,9 @@
   <a class="kpi kpi-enlace" href="{{ url_for('catalogo') }}"><span class="kpi-numero">{{ resumen.get('libros', 0) }}</span><span class="kpi-texto">Títulos</span></a>
   <div class="kpi"><span class="kpi-numero">{{ resumen.get('ejemplares', 0) }}</span><span class="kpi-texto">Ejemplares</span></div>
   <a class="kpi kpi-verde kpi-enlace" href="{{ url_for('catalogo', disponibles=1) }}"><span class="kpi-numero">{{ resumen.get('disponibles', 0) }}</span><span class="kpi-texto">Disponibles</span></a>
-  <a class="kpi kpi-azul kpi-enlace" href="{{ url_for('prestamos') }}"><span class="kpi-numero">{{ resumen.get('prestados', 0) }}</span><span class="kpi-texto">En préstamo</span></a>
-  <a class="kpi kpi-enlace" href="{{ url_for('socios') }}"><span class="kpi-numero">{{ resumen.get('socios', 0) }}</span><span class="kpi-texto">Socios activos</span></a>
-  <a class="kpi kpi-enlace" href="{{ url_for('prestamos') }}"><span class="kpi-numero">{{ resumen.get('prestamos_activos', 0) }}</span><span class="kpi-texto">Préstamos activos</span></a>
+  {% if tiene('prestamo.ver') %}<a class="kpi kpi-azul kpi-enlace" href="{{ url_for('prestamos') }}">{% else %}<div class="kpi kpi-azul">{% endif %}<span class="kpi-numero">{{ resumen.get('prestados', 0) }}</span><span class="kpi-texto">En préstamo</span>{% if tiene('prestamo.ver') %}</a>{% else %}</div>{% endif %}
+  {% if tiene('socio.ver') %}<a class="kpi kpi-enlace" href="{{ url_for('socios') }}">{% else %}<div class="kpi">{% endif %}<span class="kpi-numero">{{ resumen.get('socios', 0) }}</span><span class="kpi-texto">Socios activos</span>{% if tiene('socio.ver') %}</a>{% else %}</div>{% endif %}
+  {% if tiene('prestamo.ver') %}<a class="kpi kpi-enlace" href="{{ url_for('prestamos') }}">{% else %}<div class="kpi">{% endif %}<span class="kpi-numero">{{ resumen.get('prestamos_activos', 0) }}</span><span class="kpi-texto">Préstamos activos</span>{% if tiene('prestamo.ver') %}</a>{% else %}</div>{% endif %}
   {% if tiene('moroso.ver') %}
   <a class="kpi kpi-rojo kpi-enlace" href="{{ url_for('prestamos') }}"><span class="kpi-numero">{{ resumen.get('vencidos', 0) }}</span><span class="kpi-texto">Vencidos</span></a>
   {% endif %}

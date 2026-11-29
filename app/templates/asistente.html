@@ -31,12 +31,14 @@
   <form class="chat-form" id="form-asistente" data-sin-bloqueo="1">
     <input type="hidden" name="_csrf" value="{{ csrf_token }}">
     <div class="chat-controles">
+      <input id="socio-ia" type="hidden" value="">
+      {% if tiene('socio.ver') %}
       <div class="campo-autocompletar">
         <input id="socio-ia-texto" type="text" data-autocompletar data-destino="socio-ia"
                placeholder="Recomendar para un socio (opcional): escribe su nombre…" aria-label="Personalizar para un socio">
-        <input id="socio-ia" type="hidden" value="">
       </div>
       <button class="boton boton-suave boton-pequeno" type="button" id="limpiar-socio-ia" title="Quitar socio seleccionado">Quitar socio</button>
+      {% endif %}
       <button class="boton boton-suave boton-pequeno" type="button" id="limpiar-chat-ia" title="Reiniciar conversación">Limpiar chat</button>
     </div>
     <div class="chat-entrada">

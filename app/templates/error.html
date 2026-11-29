@@ -7,7 +7,7 @@
   <h1>{{ 'Acceso denegado' if codigo == 403 else ('Página no encontrada' if codigo == 404 else 'No se pudo completar la solicitud') }}</h1>
   <p>{{ mensaje }}</p>
   <div class="form-acciones">
-    <a class="boton boton-primario" href="{{ url_for('panel') }}">Volver al panel</a>
+    <a class="boton boton-primario" href="{{ url_inicio() }}">Volver al inicio</a>
     {% if codigo == 403 %}<a class="boton boton-suave" href="{{ url_for('catalogo') }}">Ir al catálogo</a>{% endif %}
   </div>
 </div>

@@ -41,7 +41,7 @@
   <strong>Búsqueda inteligente activa.</strong>
   Los resultados se ordenan por similitud semántica con tu consulta
   {% if recomendaciones %}({{ recomendaciones|length }} coincidencias){% endif %}.
-  <a href="{{ url_for('catalogo', q=texto, area=area) }}">Volver a la búsqueda normal</a>
+  <a href="{{ url_for('catalogo', q=texto, area=area, disponibles=(1 if solo_disponibles else None)) }}">Volver a la búsqueda normal</a>
 </div>
 {% endif %}
 
@@ -67,7 +67,7 @@
 {% elif inteligente and not recomendaciones %}
 <div class="tarjeta vacio">
   <p>El módulo de búsqueda inteligente aún no está disponible o no encontró coincidencias.</p>
-  <p><a class="enlace" href="{{ url_for('catalogo', q=texto, area=area) }}">Probar con la búsqueda normal</a></p>
+  <p><a class="enlace" href="{{ url_for('catalogo', q=texto, area=area, disponibles=(1 if solo_disponibles else None)) }}">Probar con la búsqueda normal</a></p>
 </div>
 {% else %}
 <div class="tarjeta vacio">

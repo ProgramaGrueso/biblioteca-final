@@ -483,6 +483,7 @@ def create_app():
             "sedes_usuario": sedes_del_usuario(),
             "csrf_token": session.get("_csrf", ""),
             "tiene": tiene,
+            "url_inicio": _pagina_inicio,
             "badges": badges,
             "anio_actual": date.today().year,
             "hoy": date.today(),
@@ -1105,7 +1106,7 @@ def create_app():
                           tuple(params + [(pagina - 1) * limite, limite]))
         return render_template("auditoria.html", filas=filas, total=total, pagina=pagina,
                                paginas=max(1, (total + limite - 1) // limite),
-                               usuario=usuario_txt, accion=accion, desde=desde, hasta=hasta)
+                               filtro_usuario=usuario_txt, accion=accion, desde=desde, hasta=hasta)
 
     # -- Errores ------------------------------------------------------------
     @app.errorhandler(400)

@@ -13,7 +13,7 @@ from app.servicios import ReglaNegocio
 # Roles que trae el sistema: no se pueden borrar ni renombrar (sí cambiar sus permisos).
 ROLES_SISTEMA = ("Administrador", "Encargado de sede", "Bibliotecario", "Consulta", "Lector")
 PERMISO_LECTOR = "mi.cuenta"
-MAX_PRESTAMOS = 3
+MAX_PRESTAMOS = ext.MAX_PRESTAMOS
 
 
 # ---------------------------------------------------------------------------
@@ -74,7 +74,7 @@ def datos_lector(conn, socio_id):
         "multas": multas,
         "multas_pendientes": len(pendientes),
         "multa_total": sum((m["monto"] for m in pendientes), 0),
-        "cupo_prestamos": max(0, MAX_PRESTAMOS - len(activos)),
+        "cupo_prestamos": max(0, MAX_PRESTAMOS - len(activos) - len(reservas)),
     }
 
 

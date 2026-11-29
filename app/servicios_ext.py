@@ -15,6 +15,7 @@ MULTA_POR_DIA = Decimal("1.00")     # soles por día de atraso
 MAX_RENOVACIONES = 1
 DIAS_RENOVACION = 7
 MAX_RESERVAS_LIBRO = 2              # reservas de libros activas por socio
+MAX_PRESTAMOS = 3                   # préstamos activos + reservas activas por socio
 DIAS_RETIRO = 3                     # días que se guarda el ejemplar apartado
 
 HORA_APERTURA, HORA_CIERRE = 8, 21
@@ -197,8 +198,11 @@ def renovar(conn, prestamo_id, usuario_id, sede_id=None):
     if en_cola:
         raise ReglaNegocio("No se puede renovar: otro socio tiene reservado este libro.")
     nueva = p["fecha_vencimiento"] + timedelta(days=DIAS_RENOVACION)
-    ejecutar(conn, "UPDATE prestamos SET fecha_vencimiento = %s, renovaciones = renovaciones + 1 "
-                   "WHERE id = %s", (nueva, prestamo_id))
+    if ejecutar(conn, "UPDATE prestamos SET fecha_vencimiento = %s, renovaciones = renovaciones + 1 "
+                      "WHERE id = %s AND fecha_devolucion IS NULL AND renovaciones < %s",
+                (nueva, prestamo_id, MAX_RENOVACIONES)) != 1:
+        conn.rollback()
+        raise ReglaNegocio("El préstamo cambió mientras se renovaba: revisa su estado e inténtalo de nuevo.")
     svc.auditar(conn, usuario_id, p["sede_id"], "prestamo.renovar", "prestamo", prestamo_id,
                 f"Nuevo vencimiento {nueva:%d/%m/%Y}")
     return nueva
@@ -210,7 +214,8 @@ def renovar(conn, prestamo_id, usuario_id, sede_id=None):
 def _apartar_a_siguiente(conn, ejemplar_id, libro_id, sede_id):
     """Si hay cola para el libro en la sede, aparta el ejemplar al primero. Devuelve su nombre."""
     cola = consultar(
-        conn, "SELECT TOP 1 r.id, s.nombre FROM reservas r JOIN socios s ON s.id = r.socio_id "
+        conn, "SELECT TOP 1 r.id, s.nombre FROM reservas r WITH (UPDLOCK, READPAST) "
+              "JOIN socios s ON s.id = r.socio_id "
               "WHERE r.libro_id = %s AND r.sede_id = %s AND r.estado = 'pendiente' "
               "ORDER BY r.creada_en, r.id", (libro_id, sede_id))
     if not cola:
@@ -222,8 +227,13 @@ def _apartar_a_siguiente(conn, ejemplar_id, libro_id, sede_id):
         conn.rollback()
         cur.close()
         return None
-    cur.execute("UPDATE reservas SET estado = 'lista', ejemplar_id = %s, vence_el = %s WHERE id = %s",
+    cur.execute("UPDATE reservas SET estado = 'lista', ejemplar_id = %s, vence_el = %s "
+                "WHERE id = %s AND estado = 'pendiente'",
                 (ejemplar_id, _hoy() + timedelta(days=DIAS_RETIRO), cola[0]["id"]))
+    if cur.rowcount != 1:
+        conn.rollback()
+        cur.close()
+        return None
     conn.commit()
     cur.close()
     return cola[0]["nombre"]
@@ -250,6 +260,10 @@ def reservar_libro(conn, libro_id, socio_id, sede_id, usuario_id):
         raise ReglaNegocio("El socio no existe o está inactivo.")
     if sede_id is not None and socio[0]["sede_id"] != sede_id:
         raise ReglaNegocio("El socio no pertenece a la sede activa.")
+    n_multas, total = multas_pendientes_socio(conn, socio_id)
+    if n_multas:
+        raise ReglaNegocio(f"El socio tiene {n_multas} multa(s) pendiente(s) por S/ {total}. "
+                           "Debe pagarlas antes de reservar otro libro.")
     disponibles = consultar(
         conn, "SELECT COUNT(*) AS n FROM ejemplares WHERE libro_id = %s AND sede_id = %s "
               "AND estado = 'disponible'", (libro_id, sede_id))[0]["n"]
@@ -267,6 +281,10 @@ def reservar_libro(conn, libro_id, socio_id, sede_id, usuario_id):
         raise ReglaNegocio("El socio ya tiene este libro en préstamo.")
     activas = consultar(conn, "SELECT COUNT(*) AS n FROM reservas WHERE socio_id = %s "
                               "AND estado IN ('pendiente','lista')", (socio_id,))[0]["n"]
+    prestamos_activos = consultar(conn, "SELECT COUNT(*) AS n FROM prestamos WHERE socio_id = %s "
+                                        "AND fecha_devolucion IS NULL", (socio_id,))[0]["n"]
+    if prestamos_activos + activas >= MAX_PRESTAMOS:
+        raise ReglaNegocio(f"El socio llegó al máximo de {MAX_PRESTAMOS} libros entre préstamos y reservas.")
     if activas >= MAX_RESERVAS_LIBRO:
         raise ReglaNegocio(f"El socio ya tiene {MAX_RESERVAS_LIBRO} reservas activas (máximo).")
     ejecutar(conn, "INSERT INTO reservas (libro_id, socio_id, sede_id) VALUES (%s, %s, %s)",

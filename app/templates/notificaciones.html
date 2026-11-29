@@ -11,7 +11,7 @@
     <a class="boton boton-suave" href="{{ url_for('notificaciones', todas=(0 if ver_todas else 1)) }}">
       {{ 'Solo pendientes' if ver_todas else 'Ver todas' }}
     </a>
-    {% if tiene('prestamo.registrar') %}
+    {% if tiene('moroso.ver') %}
     <form method="post" action="{{ url_for('notificaciones_generar') }}">
       <input type="hidden" name="_csrf" value="{{ csrf_token }}">
       <input type="hidden" name="volver" value="{{ request.full_path if request.query_string else request.path }}">

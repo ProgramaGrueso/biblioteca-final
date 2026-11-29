@@ -13,7 +13,7 @@
 </div>
 
 <form class="buscador" method="get" action="{{ url_for('auditoria') }}">
-  <input type="text" name="usuario" value="{{ usuario }}" placeholder="Usuario o nombre">
+  <input type="text" name="usuario" value="{{ filtro_usuario }}" placeholder="Usuario o nombre">
   <input type="text" name="accion" value="{{ accion }}" placeholder="Acción (ej. prestamo)">
   <input type="date" name="desde" value="{{ desde }}" aria-label="Desde">
   <input type="date" name="hasta" value="{{ hasta }}" aria-label="Hasta">
@@ -42,9 +42,9 @@
   </div>
   {% if paginas > 1 %}
   <nav class="paginacion">
-    {% if pagina > 1 %}<a class="boton boton-suave" href="{{ url_for('auditoria', usuario=usuario, accion=accion, desde=desde, hasta=hasta, pagina=pagina-1) }}">← Anterior</a>{% endif %}
+    {% if pagina > 1 %}<a class="boton boton-suave" href="{{ url_for('auditoria', usuario=filtro_usuario, accion=accion, desde=desde, hasta=hasta, pagina=pagina-1) }}">← Anterior</a>{% endif %}
     <span>Página {{ pagina }} de {{ paginas }}</span>
-    {% if pagina < paginas %}<a class="boton boton-suave" href="{{ url_for('auditoria', usuario=usuario, accion=accion, desde=desde, hasta=hasta, pagina=pagina+1) }}">Siguiente →</a>{% endif %}
+    {% if pagina < paginas %}<a class="boton boton-suave" href="{{ url_for('auditoria', usuario=filtro_usuario, accion=accion, desde=desde, hasta=hasta, pagina=pagina+1) }}">Siguiente →</a>{% endif %}
   </nav>
   {% endif %}
   {% else %}
