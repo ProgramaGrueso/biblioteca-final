@@ -1,0 +1,35 @@
+BASE DE DATOS · Biblioteca Final (SQL Server 2022)
+Generado: 2026-11-30
+
+Contenido
+- schema.sql, extension.sql, procedimientos.sql: esquema completo (tablas, disparador de auditoría y procedimientos de préstamo/devolución).
+- base_de_datos_biblioteca.xlsx: un libro de Excel con una hoja por tabla (filtros y encabezado fijo) con los datos de demostración (todo sintético: socios, DNI y correos ficticios).
+
+Omitido a propósito
+- auditoria: guarda IP y navegador de quien entró.
+- usuarios.clave_hash: las contraseñas cifradas no se publican. Las cuentas de demo se recrean con el repositorio.
+
+Tamaño en SQL Server: 72 MB de datos + 72 MB de log (los datos reales usan ~3 MB).
+
+Cómo reconstruirla (con el repositorio https://github.com/ProgramaGrueso/biblioteca-final)
+  PYTHONPATH=. .venv/bin/python scripts/construir_bd.py
+  PYTHONPATH=. .venv/bin/python scripts/datos_demo.py
+  PYTHONPATH=. .venv/bin/python scripts/cargar_digitales.py
+
+Hojas del Excel
+- auditoria: omitida (contiene IP y navegador de quienes entraron)
+- ejemplares: 7648 filas
+- libros: 4381 filas
+- multas: 3 filas
+- notificaciones: 25 filas
+- permisos: 18 filas
+- prestamos: 3020 filas
+- recursos: 42 filas
+- reservas: 7 filas
+- reservas_recurso: 7 filas
+- rol_permiso: 49 filas
+- roles: 5 filas
+- sedes: 3 filas
+- socios: 401 filas
+- usuario_sede: 45 filas
+- usuarios: 41 filas
