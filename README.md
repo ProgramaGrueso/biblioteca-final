@@ -9,16 +9,16 @@ carreras, socios, préstamos y devoluciones, con **roles y permisos**, **sedes**
 | Módulo | Descripción |
 |---|---|
 | Acceso | Login con clave cifrada (hash), sesión, CSRF en todos los formularios, permisos verificados en el servidor. |
-| Sedes y roles | 3 sedes (Lima Centro, Lima Norte, Arequipa). Cada usuario ve solo las sedes que se le asignan. Roles: Administrador, Bibliotecario y Consulta, con una matriz de permisos editable. |
-| Catálogo | Búsqueda por texto, filtro por área académica, paginación, ficha del libro con ejemplares por sede. |
+| Sedes y roles | 3 sedes (Lima Centro, Lima Norte, Arequipa). Cada usuario ve solo las sedes que se le asignan. 5 roles del sistema (Administrador, Encargado de sede, Bibliotecario, Consulta y Lector) más los que cree el administrador, con una matriz de permisos editable. |
+| Catálogo | Búsqueda por texto con autocompletado, filtro por área académica, paginación, ficha del libro con ejemplares por sede. Los **libros digitales** (con `url_digital`) forman la Biblioteca Virtual: se ven en todas las sedes con el enlace «Abrir en línea» y no se prestan ni se reservan. |
 | Préstamos | Registro por código de ejemplar, tope de 3 préstamos por socio, plazo de 7 días, vencidos resaltados, devolución. Las reglas críticas viven en procedimientos almacenados de SQL Server con bloqueo, así dos bibliotecarios no pueden prestar el mismo ejemplar a la vez. |
 | Socios | Alta y edición, ficha con historial y recomendaciones personalizadas. |
-| Auditoría | Cada login, préstamo, devolución y cambio de usuarios o roles queda registrado. |
+| Auditoría | Cada login (también los fallidos), préstamo, devolución, cambio de usuarios, roles y sedes, exportación y acceso denegado queda registrado con usuario, sede, IP y navegador. La tabla es de solo inserción (un disparador de SQL Server rechaza `UPDATE` y `DELETE`) y la fila se escribe en la misma transacción que la acción: si no se puede auditar, la acción no ocurre. Las cuentas nunca se borran, para conservar la atribución. |
 | Reservas de libros | Cola por libro y sede (máx. 2 por socio). Al devolver un ejemplar se aparta 3 días para el primero de la cola; si no lo retira, pasa al siguiente. |
 | Renovaciones y multas | Una renovación de 7 días por préstamo (no si está vencido o hay cola). Multa de S/ 1 por día de atraso; con multas pendientes no se prestan más libros. |
 | Salas y equipos | Reserva de salas grupales (hasta 2 h), tablets (4 h al día) y computadoras (2 h al día), de 8:00 a 21:00, sin solapes. |
 | Servicios | Biblioteca virtual (enlaces a libros electrónicos, revistas y repositorios), listas de lectura por área y preguntas frecuentes. |
-| Autocompletado | Al escribir un nombre (por ejemplo «j») se sugieren socios cuyo nombre o apellido empieza así, sin importar tildes. |
+| Autocompletado | Al escribir (por ejemplo «j») se sugieren socios, libros del catálogo o usuarios (administrador) cuyo nombre, título o palabra empieza así, sin importar tildes ni mayúsculas. |
 | **IA** | Búsqueda en lenguaje natural, libros similares, «también lo prestaron», recomendaciones por socio y un asistente conversacional. |
 
 ## La parte de IA
@@ -57,6 +57,8 @@ PYTHONPATH=. .venv/bin/python scripts/construir_bd.py
 PYTHONPATH=. .venv/bin/python scripts/datos_demo.py
 # Si ya tienes una base creada antes de esta versión, aplica las tablas nuevas sin borrar nada:
 PYTHONPATH=. .venv/bin/python scripts/migrar_extension.py
+# Biblioteca Virtual: carga 10 textos abiertos de OpenStax como libros digitales (idempotente)
+PYTHONPATH=. .venv/bin/python scripts/cargar_digitales.py
 
 # 5. Índice de IA (la primera vez descarga el modelo, ~20 s de cálculo)
 PYTHONPATH=. .venv/bin/python -m ia.recomendador construir
@@ -82,7 +84,7 @@ Los roles se editan en *Roles y permisos* (alta con código único ROL_XX, edici
 ## Pruebas
 
 ```bash
-PYTHONPATH=. .venv/bin/python -m unittest tests.test_servicios tests.test_ia tests.test_web tests.test_extension
+PYTHONPATH=. .venv/bin/python -m unittest discover -s tests      # 88 pruebas
 ```
 
 Las pruebas usan bases temporales y no tocan la base principal. Incluyen una prueba de concurrencia real (dos hilos prestando el mismo ejemplar: solo uno gana).
