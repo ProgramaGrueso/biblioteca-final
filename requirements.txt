@@ -2,5 +2,6 @@ flask
 werkzeug
 numpy
 pandas
+openpyxl
 scikit-learn
 sentence-transformers

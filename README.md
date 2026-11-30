@@ -18,6 +18,7 @@ carreras, socios, préstamos y devoluciones, con **roles y permisos**, **sedes**
 | Renovaciones y multas | Una renovación de 7 días por préstamo (no si está vencido o hay cola). Multa de S/ 1 por día de atraso; con multas pendientes no se prestan más libros. |
 | Salas y equipos | Reserva de salas grupales (hasta 2 h), tablets (4 h al día) y computadoras (2 h al día), de 8:00 a 21:00, sin solapes. |
 | Servicios | Biblioteca virtual (enlaces a libros electrónicos, revistas y repositorios), listas de lectura por área y preguntas frecuentes. |
+| Exportar a Excel | `scripts/exportar_excel.py` (usa **pandas** y openpyxl) genera un libro con una hoja por tabla; omite la auditoría y las contraseñas cifradas para poder compartirlo. |
 | Autocompletado | Al escribir (por ejemplo «j») se sugieren socios, libros del catálogo o usuarios (administrador) cuyo nombre, título o palabra empieza así, sin importar tildes ni mayúsculas. |
 | **IA** | Búsqueda en lenguaje natural, libros similares, «también lo prestaron», recomendaciones por socio y un asistente conversacional. |
 
@@ -59,6 +60,8 @@ PYTHONPATH=. .venv/bin/python scripts/datos_demo.py
 PYTHONPATH=. .venv/bin/python scripts/migrar_extension.py
 # Biblioteca Virtual: carga 10 textos abiertos de OpenStax como libros digitales (idempotente)
 PYTHONPATH=. .venv/bin/python scripts/cargar_digitales.py
+# Opcional: exportar la base a Excel (una hoja por tabla)
+PYTHONPATH=. .venv/bin/python scripts/exportar_excel.py --salida base_de_datos_biblioteca.xlsx
 
 # 5. Índice de IA (la primera vez descarga el modelo, ~20 s de cálculo)
 PYTHONPATH=. .venv/bin/python -m ia.recomendador construir
@@ -84,7 +87,7 @@ Los roles se editan en *Roles y permisos* (alta con código único ROL_XX, edici
 ## Pruebas
 
 ```bash
-PYTHONPATH=. .venv/bin/python -m unittest discover -s tests      # 88 pruebas
+PYTHONPATH=. .venv/bin/python -m unittest discover -s tests      # 91 pruebas
 ```
 
 Las pruebas usan bases temporales y no tocan la base principal. Incluyen una prueba de concurrencia real (dos hilos prestando el mismo ejemplar: solo uno gana).
