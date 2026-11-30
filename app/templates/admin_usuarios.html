@@ -107,13 +107,6 @@
               <button class="boton boton-suave boton-pequeno" type="submit">{{ 'Desactivar' if u.activo else 'Activar' }}</button>
             </form>
             <button type="button" class="boton boton-suave boton-pequeno" data-abrir-modal="modal-editar-{{ u.id }}">Editar</button>
-            {% if u.borrable %}
-            <form method="post" action="{{ url_for('admin_usuario_eliminar', usuario_id=u.id) }}"
-                  data-confirmar-titulo="Eliminar usuario" data-confirmar="Se borrará definitivamente la cuenta «{{ u.usuario }}». Esta acción no se puede deshacer.">
-              <input type="hidden" name="_csrf" value="{{ csrf_token }}">
-              <button class="boton boton-peligro boton-pequeno" type="submit">Eliminar</button>
-            </form>
-            {% endif %}
             {% else %}
             <span class="nota">Tu cuenta</span>
             {% endif %}

@@ -964,14 +964,6 @@ def create_app():
                 int(socio) if socio.isdigit() else None, (usuario_actual() or {}).get("id")),
             "Usuario actualizado.", "admin_usuarios")
 
-    @app.route("/admin/usuarios/<int:usuario_id>/eliminar", methods=["POST"])
-    @requiere("usuario.admin")
-    def admin_usuario_eliminar(usuario_id):
-        """Baja definitiva: solo cuentas sin historia; el resto se inactiva."""
-        return _admin_accion(
-            lambda: acceso.eliminar_usuario(conexion(), usuario_id, (usuario_actual() or {}).get("id")),
-            "Cuenta eliminada.", "admin_usuarios")
-
     @app.route("/admin/usuarios/<int:usuario_id>/desactivar", methods=["POST"])
     @requiere("usuario.admin")
     def admin_usuario_desactivar(usuario_id):
