@@ -311,6 +311,59 @@ class TestAcceso(unittest.TestCase):
         finally:
             conn.close()
 
+    def test_admin_busca_usuarios_por_texto_rol_sede_y_estado(self):
+        from app import servicios_acceso as acceso
+        from app.db import conectar, consultar
+        conn = conectar(BASE_TEST)
+        try:
+            nombres = lambda **kw: {u["usuario"] for u in acceso.buscar_usuarios(conn, **kw)}
+            self.assertEqual(nombres(texto="biblio"), {"biblio_centro", "biblio_norte"})
+            self.assertEqual(nombres(texto="biblio", sede_id=self.s_norte), {"biblio_norte"})
+            rol = consultar(conn, "SELECT id FROM roles WHERE nombre = 'Consulta'")[0]["id"]
+            self.assertEqual(nombres(rol_id=rol), {"consulta"})
+            self.assertEqual(nombres(texto="biblio", estado="inactivo"), set())
+            self.assertIn("admin", nombres(estado="activo"))
+        finally:
+            conn.close()
+        c, _, _ = self._login("admin")
+        html = c.get("/admin/usuarios?q=biblio_norte").get_data(as_text=True)
+        self.assertIn("1 resultado", html)
+        self.assertNotIn("encargado_centro</strong>", html)
+        cb, _, _ = self._login("biblio_centro")
+        self.assertEqual(cb.get("/admin/usuarios").status_code, 403)
+
+    def test_admin_elimina_cuentas_sin_historia_y_roles_propios(self):
+        from app import servicios_acceso as acceso
+        from app.db import conectar, consultar
+        from app.servicios import ReglaNegocio
+        conn = conectar(BASE_TEST)
+        try:
+            rol = consultar(conn, "SELECT id FROM roles WHERE nombre = 'Consulta'")[0]["id"]
+            acceso.crear_cuenta(conn, "temporal_x", "Temporal X", "clave1234", rol, [self.s_centro], None, self.u_admin)
+            uid = consultar(conn, "SELECT id FROM usuarios WHERE usuario = 'temporal_x'")[0]["id"]
+            # Con historia (préstamos) o ella misma: no se borra.
+            with self.assertRaises(ReglaNegocio):
+                acceso.eliminar_usuario(conn, self.u["biblio_centro"]["id"], self.u_admin)
+            with self.assertRaises(ReglaNegocio):
+                acceso.eliminar_usuario(conn, self.u_admin, self.u_admin)
+            acceso.eliminar_usuario(conn, uid, self.u_admin)
+            self.assertFalse(consultar(conn, "SELECT 1 AS x FROM usuarios WHERE id = %s", (uid,)))
+            self.assertFalse(consultar(conn, "SELECT 1 AS x FROM usuario_sede WHERE usuario_id = %s", (uid,)))
+            self.assertTrue(consultar(conn, "SELECT 1 AS x FROM auditoria WHERE accion = 'usuario.eliminar'"))
+            # Roles: el del sistema y el que tiene cuentas se protegen; uno propio vacío se borra.
+            with self.assertRaises(ReglaNegocio):
+                acceso.eliminar_rol(conn, rol, self.u_admin)
+            acceso.crear_rol(conn, "ROL_77", "Practicante", "temporal", ["catalogo.ver"], self.u_admin)
+            rid = consultar(conn, "SELECT id FROM roles WHERE codigo = 'ROL_77'")[0]["id"]
+            acceso.crear_cuenta(conn, "practi_1", "Practicante 1", "clave1234", rid, [self.s_centro], None, self.u_admin)
+            with self.assertRaises(ReglaNegocio):
+                acceso.eliminar_rol(conn, rid, self.u_admin)
+            acceso.eliminar_usuario(conn, consultar(conn, "SELECT id FROM usuarios WHERE usuario = 'practi_1'")[0]["id"], self.u_admin)
+            acceso.eliminar_rol(conn, rid, self.u_admin)
+            self.assertFalse(consultar(conn, "SELECT 1 AS x FROM roles WHERE id = %s", (rid,)))
+        finally:
+            conn.close()
+
     def test_lector_con_multa_no_puede_pedir(self):
         from app import servicios_ext as ext
         from app.db import conectar, consultar, ejecutar
@@ -444,9 +497,10 @@ class TestAcceso(unittest.TestCase):
         c, csrf, _ = self._login("admin")
         r = self._post(c, csrf, f"/admin/usuarios/{self.u_admin}/desactivar")
         self.assertIn("propia cuenta", r.get_data(as_text=True))
-        # La ruta de eliminación ya no existe: las cuentas solo se inactivan.
-        self.assertEqual(c.post(f"/admin/usuarios/{self.u_admin}/eliminar",
-                                data={"_csrf": csrf}).status_code, 404)
+        # Eliminar la propia cuenta se rechaza y la cuenta sigue ahí.
+        r = self._post(c, csrf, f"/admin/usuarios/{self.u_admin}/eliminar")
+        self.assertIn("propia cuenta", r.get_data(as_text=True))
+        self.assertTrue([u for u in self._usuarios() if u["id"] == self.u_admin])
         # Con un segundo administrador se prueba la regla del último.
         conn = conectar(BASE_TEST)
         try:

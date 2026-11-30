@@ -328,3 +328,80 @@ def es_ultimo_administrador(conn, usuario_id):
         conn, "SELECT DISTINCT u.id FROM usuarios u JOIN rol_permiso rp ON rp.rol_id = u.rol_id "
               "JOIN permisos p ON p.id = rp.permiso_id WHERE p.codigo = 'usuario.admin' AND u.activo = 1")
     return {a["id"] for a in admins} == {usuario_id}
+
+
+# ---------------------------------------------------------------------------
+# Lectura con filtros y baja definitiva (CRUD completo del administrador)
+# ---------------------------------------------------------------------------
+# Tablas que guardan historia de un usuario: si alguna lo cita, solo se puede inactivar.
+_HISTORIA_USUARIO = ("prestamos", "auditoria", "reservas_recurso")
+
+
+def buscar_usuarios(conn, texto="", rol_id=None, sede_id=None, estado=""):
+    """Lista cuentas filtradas por texto (usuario o nombre), rol, sede y estado (activo/inactivo).
+
+    Cada fila trae `borrable`: 1 si no tiene historia y puede eliminarse definitivamente.
+    """
+    filtros, params = [], []
+    texto = (texto or "").strip()
+    if texto:
+        filtros.append("(u.usuario LIKE %s OR u.nombre LIKE %s)")
+        params += [f"%{texto}%"] * 2
+    if rol_id:
+        filtros.append("u.rol_id = %s")
+        params.append(rol_id)
+    if sede_id:
+        filtros.append("EXISTS (SELECT 1 FROM usuario_sede x WHERE x.usuario_id = u.id AND x.sede_id = %s)")
+        params.append(sede_id)
+    if estado in ("activo", "inactivo"):
+        filtros.append("u.activo = %s")
+        params.append(1 if estado == "activo" else 0)
+    sin_historia = " AND ".join(f"NOT EXISTS (SELECT 1 FROM {t} h WHERE h.usuario_id = u.id)"
+                                for t in _HISTORIA_USUARIO)
+    donde = f"WHERE {' AND '.join(filtros)} " if filtros else ""
+    return consultar(
+        conn,
+        "SELECT u.id, u.usuario, u.nombre, u.activo, u.socio_id, r.id AS rol_id, r.nombre AS rol, "
+        " (SELECT STRING_AGG(s.nombre, ', ') FROM usuario_sede us "
+        "  JOIN sedes s ON s.id = us.sede_id WHERE us.usuario_id = u.id) AS sedes, "
+        " (SELECT STRING_AGG(CAST(us.sede_id AS VARCHAR(10)), ',') FROM usuario_sede us "
+        "  WHERE us.usuario_id = u.id) AS sedes_ids, "
+        f" CASE WHEN {sin_historia} THEN 1 ELSE 0 END AS borrable "
+        f"FROM usuarios u JOIN roles r ON r.id = u.rol_id {donde}ORDER BY u.usuario",
+        tuple(params))
+
+
+def eliminar_usuario(conn, usuario_id, actor_id):
+    """Borra definitivamente una cuenta sin historia (nunca usada). Con historia solo se inactiva."""
+    fila = consultar(conn, "SELECT usuario FROM usuarios WHERE id = %s", (usuario_id,))
+    if not fila:
+        raise ReglaNegocio("El usuario no existe.")
+    if usuario_id == actor_id:
+        raise ReglaNegocio("No puedes eliminar tu propia cuenta.")
+    if es_ultimo_administrador(conn, usuario_id):
+        raise ReglaNegocio("Es el único administrador activo: no se puede eliminar.")
+    for tabla in _HISTORIA_USUARIO:
+        if consultar(conn, f"SELECT TOP 1 1 AS x FROM {tabla} WHERE usuario_id = %s", (usuario_id,)):
+            raise ReglaNegocio("La cuenta tiene historia (sesiones, préstamos o reservas): "
+                               "no se borra, desactívala para conservar la auditoría.")
+    ejecutar(conn, "DELETE FROM usuario_sede WHERE usuario_id = %s", (usuario_id,))
+    ejecutar(conn, "DELETE FROM usuarios WHERE id = %s", (usuario_id,))
+    svc.auditar(conn, actor_id, None, "usuario.eliminar", "usuario", usuario_id, fila[0]["usuario"])
+    conn.commit()
+
+
+def eliminar_rol(conn, rol_id, actor_id):
+    """Borra definitivamente un rol propio sin cuentas. Los roles del sistema no se tocan."""
+    fila = consultar(conn, "SELECT codigo, nombre FROM roles WHERE id = %s", (rol_id,))
+    if not fila:
+        raise ReglaNegocio("El rol no existe.")
+    rol = fila[0]
+    if rol["nombre"] in ROLES_SISTEMA:
+        raise ReglaNegocio("Los roles del sistema no se pueden eliminar.")
+    cuentas = consultar(conn, "SELECT COUNT(*) AS n FROM usuarios WHERE rol_id = %s", (rol_id,))[0]["n"]
+    if cuentas:
+        raise ReglaNegocio(f"El rol tiene {cuentas} cuenta(s): reasígnalas o elimínalas antes.")
+    ejecutar(conn, "DELETE FROM rol_permiso WHERE rol_id = %s", (rol_id,))
+    ejecutar(conn, "DELETE FROM roles WHERE id = %s", (rol_id,))
+    svc.auditar(conn, actor_id, None, "rol.eliminar", "rol", rol_id, f"Rol {rol['codigo']} {rol['nombre']}")
+    conn.commit()

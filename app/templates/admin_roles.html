@@ -74,6 +74,13 @@
                 onclick='return confirm({{ ("¿Inactivar el rol «" ~ r.nombre ~ "»? No se borra: sus permisos y su historia quedan, y deja de poder asignarse." if r.activo else "¿Reactivar el rol «" ~ r.nombre ~ "»?")|tojson }})'>{{ 'Inactivar' if r.activo else 'Activar' }}</button>
       </form>
       {% endif %}
+      {% if not es_sistema and not en_uso %}
+      <form method="post" action="{{ url_for('admin_rol_eliminar', rol_id=r.id) }}" class="form-inline"
+            data-confirmar-titulo="Eliminar rol" data-confirmar="Se borrará definitivamente el rol «{{ r.nombre }}» y sus permisos. Esta acción no se puede deshacer.">
+        <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+        <button class="boton boton-peligro boton-pequeno" type="submit">Eliminar</button>
+      </form>
+      {% endif %}
     </div>
     {% if r.descripcion %}<p class="nota">{{ r.descripcion }}</p>{% endif %}
     <form method="post" action="{{ url_for('admin_rol_editar', rol_id=r.id) }}" class="form-fila form-rol">

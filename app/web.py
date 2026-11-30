@@ -849,7 +849,13 @@ def create_app():
                 conexion().rollback()
                 log.exception("Error al crear usuario")
                 flash("No se pudo crear el usuario.", "error")
-        return render_template("admin_usuarios.html", usuarios=_usuarios(),
+        def _entero(clave):
+            valor = request.args.get(clave, "")
+            return int(valor) if valor.isdigit() else None
+        filtro = {"q": (request.args.get("q") or "").strip(), "rol": _entero("rol"),
+                  "sede": _entero("sede"), "estado": request.args.get("estado", "")}
+        return render_template("admin_usuarios.html", filtro=filtro,
+                               usuarios=_usuarios(filtro["q"], filtro["rol"], filtro["sede"], filtro["estado"]),
                                roles=_roles(), sedes=_sedes_todas(),
                                roles_lector=_roles_lector(), socios_libres=_socios_sin_cuenta(),
                                form_usuario=form_usuario)
@@ -958,6 +964,14 @@ def create_app():
                 int(socio) if socio.isdigit() else None, (usuario_actual() or {}).get("id")),
             "Usuario actualizado.", "admin_usuarios")
 
+    @app.route("/admin/usuarios/<int:usuario_id>/eliminar", methods=["POST"])
+    @requiere("usuario.admin")
+    def admin_usuario_eliminar(usuario_id):
+        """Baja definitiva: solo cuentas sin historia; el resto se inactiva."""
+        return _admin_accion(
+            lambda: acceso.eliminar_usuario(conexion(), usuario_id, (usuario_actual() or {}).get("id")),
+            "Cuenta eliminada.", "admin_usuarios")
+
     @app.route("/admin/usuarios/<int:usuario_id>/desactivar", methods=["POST"])
     @requiere("usuario.admin")
     def admin_usuario_desactivar(usuario_id):
@@ -973,7 +987,7 @@ def create_app():
     @app.route("/admin/roles")
     @requiere("rol.admin")
     def admin_roles():
-        roles = _roles()
+        roles = consultar(conexion(), "SELECT id, codigo, nombre, descripcion, activo FROM roles ORDER BY nombre")
         permisos = consultar(conexion(), "SELECT id, codigo, descripcion FROM permisos ORDER BY codigo")
         asignados = consultar(conexion(), "SELECT rol_id, permiso_id FROM rol_permiso")
         mapa = {(a["rol_id"], a["permiso_id"]) for a in asignados}
@@ -1026,6 +1040,13 @@ def create_app():
             lambda: acceso.cambiar_estado_rol(conexion(), rol_id, activo,
                                               (usuario_actual() or {}).get("id")),
             "Rol activado." if activo else "Rol inactivado.", "admin_roles")
+
+    @app.route("/admin/roles/<int:rol_id>/eliminar", methods=["POST"])
+    @requiere("rol.admin")
+    def admin_rol_eliminar(rol_id):
+        return _admin_accion(
+            lambda: acceso.eliminar_rol(conexion(), rol_id, (usuario_actual() or {}).get("id")),
+            "Rol eliminado.", "admin_roles")
 
     # -- Administración: sedes ---------------------------------------------
     @app.route("/admin/sedes", methods=["GET", "POST"])
@@ -1241,14 +1262,8 @@ def _guardar_socio(socio_id):
         return render_template("socio_form.html", socio=datos)
 
 
-def _usuarios():
-    return consultar(conexion(),
-                     "SELECT u.id, u.usuario, u.nombre, u.activo, u.socio_id, r.id AS rol_id, r.nombre AS rol, "
-                     " (SELECT STRING_AGG(s.nombre, ', ') FROM usuario_sede us "
-                     "  JOIN sedes s ON s.id=us.sede_id WHERE us.usuario_id=u.id) AS sedes, "
-                     " (SELECT STRING_AGG(CAST(us.sede_id AS VARCHAR(10)), ',') FROM usuario_sede us "
-                     "  WHERE us.usuario_id=u.id) AS sedes_ids "
-                     "FROM usuarios u JOIN roles r ON r.id=u.rol_id ORDER BY u.usuario")
+def _usuarios(texto="", rol_id=None, sede_id=None, estado=""):
+    return acceso.buscar_usuarios(conexion(), texto, rol_id, sede_id, estado)
 
 
 def _roles_lector():

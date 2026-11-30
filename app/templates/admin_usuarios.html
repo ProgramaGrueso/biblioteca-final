@@ -55,7 +55,27 @@
 </section>
 
 <section class="tarjeta">
-  <div class="tarjeta-cabecera"><h2>Usuarios registrados</h2></div>
+  <div class="tarjeta-cabecera"><h2>Usuarios registrados</h2><span class="sello">{{ usuarios|length }} resultado{{ 's' if usuarios|length != 1 }}</span></div>
+  <form class="buscador" method="get" action="{{ url_for('admin_usuarios') }}">
+    <div class="buscador-campo">
+      <input type="search" name="q" value="{{ filtro.q }}" placeholder="Buscar por usuario o nombre…" aria-label="Buscar usuarios">
+    </div>
+    <select name="rol" aria-label="Filtrar por rol">
+      <option value="">Todos los roles</option>
+      {% for r in roles %}<option value="{{ r.id }}" {{ 'selected' if filtro.rol == r.id }}>{{ r.codigo }} · {{ r.nombre }}</option>{% endfor %}
+    </select>
+    <select name="sede" aria-label="Filtrar por sede">
+      <option value="">Todas las sedes</option>
+      {% for s in sedes %}<option value="{{ s.id }}" {{ 'selected' if filtro.sede == s.id }}>{{ s.nombre }}</option>{% endfor %}
+    </select>
+    <select name="estado" aria-label="Filtrar por estado">
+      <option value="">Cualquier estado</option>
+      <option value="activo" {{ 'selected' if filtro.estado == 'activo' }}>Activos</option>
+      <option value="inactivo" {{ 'selected' if filtro.estado == 'inactivo' }}>Inactivos</option>
+    </select>
+    <button class="boton boton-primario" type="submit">Buscar</button>
+    {% if filtro.q or filtro.rol or filtro.sede or filtro.estado %}<a class="boton boton-suave" href="{{ url_for('admin_usuarios') }}">Limpiar</a>{% endif %}
+  </form>
   <div class="tabla-envoltura">
     <table class="tabla">
       <thead><tr><th>Usuario</th><th>Nombre</th><th>Sedes</th><th>Rol</th><th>Estado</th><th>Acciones</th></tr></thead>
@@ -87,6 +107,13 @@
               <button class="boton boton-suave boton-pequeno" type="submit">{{ 'Desactivar' if u.activo else 'Activar' }}</button>
             </form>
             <button type="button" class="boton boton-suave boton-pequeno" data-abrir-modal="modal-editar-{{ u.id }}">Editar</button>
+            {% if u.borrable %}
+            <form method="post" action="{{ url_for('admin_usuario_eliminar', usuario_id=u.id) }}"
+                  data-confirmar-titulo="Eliminar usuario" data-confirmar="Se borrará definitivamente la cuenta «{{ u.usuario }}». Esta acción no se puede deshacer.">
+              <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+              <button class="boton boton-peligro boton-pequeno" type="submit">Eliminar</button>
+            </form>
+            {% endif %}
             {% else %}
             <span class="nota">Tu cuenta</span>
             {% endif %}
