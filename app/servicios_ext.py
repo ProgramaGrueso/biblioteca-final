@@ -35,6 +35,25 @@ def _escapar_like(texto):
     return texto.replace("[", "[[]").replace("%", "[%]").replace("_", "[_]")
 
 
+def sugerir_libros(conn, texto, sede_id=None, limite=8):
+    """Títulos (o autores) cuya palabra empieza por `texto`, de la sede o digitales. Sin tildes ni mayúsculas."""
+    texto = (texto or "").strip()
+    if not texto:
+        return []
+    t = _escapar_like(texto)
+    cotejo = "COLLATE Latin1_General_CI_AI"
+    return consultar(
+        conn,
+        f"SELECT TOP (%s) l.id, l.titulo, l.autores, l.area, l.url_digital "
+        f"FROM libros l WHERE (l.titulo {cotejo} LIKE %s OR l.titulo {cotejo} LIKE %s "
+        f"OR ISNULL(l.autores, '') {cotejo} LIKE %s) "
+        f"AND (l.url_digital IS NOT NULL OR %s IS NULL OR EXISTS (SELECT 1 FROM ejemplares e "
+        f"WHERE e.libro_id = l.id AND e.sede_id = %s AND e.estado <> 'baja')) "
+        f"ORDER BY CASE WHEN l.titulo {cotejo} LIKE %s THEN 0 ELSE 1 END, l.titulo",
+        (limite, t + "%", "% " + t + "%", "% " + t + "%", sede_id, sede_id, t + "%"),
+    )
+
+
 def sugerir_socios(conn, texto, sede_id=None, limite=8):
     """Socios activos cuyo nombre (o alguna palabra del nombre) empieza por `texto`.
 

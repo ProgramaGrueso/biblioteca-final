@@ -361,6 +361,21 @@ def buscar_usuarios(conn, texto="", rol_id=None, sede_id=None, estado=""):
         tuple(params))
 
 
+def sugerir_usuarios(conn, texto, limite=8):
+    """Cuentas cuyo usuario o nombre empieza por `texto` (también por palabra del nombre)."""
+    texto = (texto or "").strip()
+    if not texto:
+        return []
+    t = ext._escapar_like(texto)
+    cotejo = "COLLATE Latin1_General_CI_AI"
+    return consultar(
+        conn,
+        f"SELECT TOP (%s) u.id, u.usuario, u.nombre, r.nombre AS rol FROM usuarios u "
+        f"JOIN roles r ON r.id = u.rol_id WHERE u.usuario {cotejo} LIKE %s OR u.nombre {cotejo} LIKE %s "
+        f"OR u.nombre {cotejo} LIKE %s ORDER BY u.usuario",
+        (limite, t + "%", t + "%", "% " + t + "%"))
+
+
 def eliminar_rol(conn, rol_id, actor_id):
     """Borra definitivamente un rol propio sin cuentas. Los roles del sistema no se tocan."""
     fila = consultar(conn, "SELECT codigo, nombre FROM roles WHERE id = %s", (rol_id,))

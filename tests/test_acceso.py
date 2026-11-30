@@ -363,6 +363,21 @@ class TestAcceso(unittest.TestCase):
         finally:
             conn.close()
 
+    def test_autocompletado_de_libros_y_usuarios(self):
+        c, _, _ = self._login("admin")
+        r = c.get("/api/libros/sugerir?q=anat")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual([x["principal"] for x in r.get_json()], ["Anatomía Clínica"])
+        self.assertTrue(r.get_json()[0]["url"].startswith("/libro/"))
+        # Solo libros de la sede activa (Química General tiene ejemplar en Centro, Derecho también).
+        self.assertEqual(c.get("/api/libros/sugerir?q=").get_json(), [])
+        self.assertEqual(c.get("/api/libros/sugerir?q=%25").get_json(), [])  # el comodín se escapa
+        u = c.get("/api/usuarios/sugerir?q=biblio").get_json()
+        self.assertEqual({x["principal"] for x in u}, {"biblio_centro", "biblio_norte"})
+        cb, _, _ = self._login("biblio_centro")
+        self.assertEqual(cb.get("/api/usuarios/sugerir?q=a").status_code, 403)
+        self.assertEqual(cb.get("/api/libros/sugerir?q=anat").status_code, 200)
+
     def test_lector_con_multa_no_puede_pedir(self):
         from app import servicios_ext as ext
         from app.db import conectar, consultar, ejecutar

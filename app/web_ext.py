@@ -78,6 +78,23 @@ def registrar(app, requiere, conexion, sede_activa, usuario_actual, destino_segu
         return jsonify([{"id": f["id"], "codigo": f["codigo"], "nombre": f["nombre"],
                          "carrera": f["carrera"]} for f in filas])
 
+    @app.route("/api/libros/sugerir")
+    @requiere("catalogo.ver")
+    def api_libros_sugerir():
+        filas = ext.sugerir_libros(conexion(), request.args.get("q", ""), _sede_id())
+        return jsonify([{"id": f["id"], "principal": f["titulo"],
+                         "detalle": " · ".join(x for x in (f["autores"], f["area"],
+                                                           "Digital" if f["url_digital"] else None) if x),
+                         "url": url_for("libro", libro_id=f["id"])} for f in filas])
+
+    @app.route("/api/usuarios/sugerir")
+    @requiere("usuario.admin")
+    def api_usuarios_sugerir():
+        from app import servicios_acceso as acceso
+        filas = acceso.sugerir_usuarios(conexion(), request.args.get("q", ""))
+        return jsonify([{"id": f["id"], "principal": f["usuario"],
+                         "detalle": f"{f['nombre']} · {f['rol']}"} for f in filas])
+
     # -- Renovaciones ---------------------------------------------------------
     @app.route("/prestamos/<int:prestamo_id>/renovar", methods=["POST"])
     @requiere("prestamo.registrar")

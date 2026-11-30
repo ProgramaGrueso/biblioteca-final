@@ -58,7 +58,7 @@
   <div class="tarjeta-cabecera"><h2>Usuarios registrados</h2><span class="sello">{{ usuarios|length }} resultado{{ 's' if usuarios|length != 1 }}</span></div>
   <form class="buscador" method="get" action="{{ url_for('admin_usuarios') }}">
     <div class="buscador-campo">
-      <input type="search" name="q" value="{{ filtro.q }}" placeholder="Buscar por usuario o nombre…" aria-label="Buscar usuarios">
+      <input type="search" name="q" value="{{ filtro.q }}" data-autocompletar data-enviar data-fuente="{{ url_for('api_usuarios_sugerir') }}" autocomplete="off" placeholder="Buscar por usuario o nombre…" aria-label="Buscar usuarios">
     </div>
     <select name="rol" aria-label="Filtrar por rol">
       <option value="">Todos los roles</option>
@@ -201,6 +201,7 @@
 {% endfor %}
 {% endblock %}
 {% block scripts %}
+<script src="{{ url_for('static', filename='js/autocompletar.js') }}"></script>
 <script>
 (function () {
   const rolesLector = {{ roles_lector|tojson }};

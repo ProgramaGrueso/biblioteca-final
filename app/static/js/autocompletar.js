@@ -3,6 +3,10 @@
  * Uso: <input data-autocompletar data-destino="id_del_input_oculto"> guarda el id del socio
  * elegido en el campo oculto. Con data-ir, al elegir abre la ficha del socio.
  * Escribir «j» sugiere a los socios cuyo nombre (o apellido) empieza por J: José, Juan…
+ *
+ * Otras fuentes: data-fuente="/api/libros/sugerir" (o /api/usuarios/sugerir). Cada sugerencia trae
+ * principal, detalle y, si existe, url: al elegir se abre esa página; si no, se rellena el campo y
+ * se envía el formulario (data-enviar).
  */
 (function () {
   document.querySelectorAll('input[data-autocompletar]').forEach(iniciar);
@@ -10,6 +14,8 @@
   function iniciar(input) {
     const destino = input.dataset.destino ? document.getElementById(input.dataset.destino) : null;
     const irAFicha = 'ir' in input.dataset;
+    const fuente = input.dataset.fuente || '/api/socios/sugerir';
+    const enviar = 'enviar' in input.dataset;
     const lista = document.createElement('ul');
     lista.className = 'sugerencias';
     lista.setAttribute('role', 'listbox');
@@ -42,7 +48,9 @@
     function elegir(i) {
       const s = items[i];
       if (!s) return;
+      if (s.url) { window.location.href = s.url; return; }
       if (irAFicha) { window.location.href = '/socios/' + s.id; return; }
+      if (enviar) { input.value = s.principal; cerrar(); input.form.submit(); return; }
       input.value = s.nombre + ' (' + s.codigo + ')';
       if (destino) destino.value = s.id;
       exigirSeleccion();
@@ -62,9 +70,9 @@
         const li = document.createElement('li');
         li.setAttribute('role', 'option');
         const n = document.createElement('strong');
-        n.textContent = s.nombre;
+        n.textContent = s.principal || s.nombre;
         const d = document.createElement('small');
-        d.textContent = s.codigo + ' · ' + s.carrera;
+        d.textContent = s.detalle || (s.codigo + ' · ' + s.carrera);
         li.append(n, d);
         li.addEventListener('mousedown', function (e) { e.preventDefault(); elegir(i); });
         lista.appendChild(li);
@@ -77,7 +85,7 @@
       const q = input.value.trim();
       if (!q) { cerrar(); return; }
       const numero = ++ultima;
-      fetch('/api/socios/sugerir?q=' + encodeURIComponent(q), { credentials: 'same-origin' })
+      fetch(fuente + '?q=' + encodeURIComponent(q), { credentials: 'same-origin' })
         .then(function (r) { return r.ok ? r.json() : []; })
         .then(function (datos) { if (numero === ultima) mostrar(datos); })
         .catch(cerrar);

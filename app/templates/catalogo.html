@@ -17,7 +17,7 @@
 
 <form class="buscador" method="get" action="{{ url_for('catalogo') }}">
   <div class="buscador-campo">
-    <input type="search" name="q" value="{{ texto }}" placeholder="Busca por título, autor, materia o ISBN…" aria-label="Buscar libros">
+    <input type="search" name="q" value="{{ texto }}" data-autocompletar data-fuente="{{ url_for('api_libros_sugerir') }}" autocomplete="off" placeholder="Busca por título, autor, materia o ISBN…" aria-label="Buscar libros">
   </div>
   <select name="area" aria-label="Filtrar por área">
     <option value="">Todas las áreas</option>
@@ -76,3 +76,4 @@
 </div>
 {% endif %}
 {% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/autocompletar.js') }}"></script>{% endblock %}
