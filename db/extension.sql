@@ -132,3 +132,22 @@ GO
 IF COL_LENGTH('libros', 'url_digital') IS NULL
     ALTER TABLE libros ADD url_digital NVARCHAR(500) NULL;
 GO
+
+-- Auditoría: desde dónde se hizo cada acción. La conexión web fija ip y agente con
+-- sp_set_session_context y estos DEFAULT los toman solos, también en los procedimientos almacenados.
+IF COL_LENGTH('auditoria', 'ip') IS NULL
+    ALTER TABLE auditoria ADD ip NVARCHAR(45) NULL
+        CONSTRAINT df_auditoria_ip DEFAULT CAST(SESSION_CONTEXT(N'ip') AS NVARCHAR(45));
+GO
+IF COL_LENGTH('auditoria', 'agente') IS NULL
+    ALTER TABLE auditoria ADD agente NVARCHAR(200) NULL
+        CONSTRAINT df_auditoria_agente DEFAULT CAST(SESSION_CONTEXT(N'agente') AS NVARCHAR(200));
+GO
+
+-- Auditoría de solo inserción: ninguna aplicación ni cuenta de la app puede editar o borrar filas.
+IF OBJECT_ID('tr_auditoria_solo_insertar', 'TR') IS NULL
+EXEC('CREATE TRIGGER tr_auditoria_solo_insertar ON auditoria INSTEAD OF UPDATE, DELETE AS
+BEGIN
+    THROW 50001, N''La auditoría es de solo inserción: no se modifica ni se borra.'', 1;
+END');
+GO

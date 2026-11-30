@@ -199,12 +199,12 @@ def exportar_csv(conn, tipo, sede_id):
         nombre = f"auditoria_{hoy_str}.csv"
         cabeceras = [
             "ID", "Fecha", "Usuario", "Nombre", "Sede",
-            "Acción", "Entidad", "Entidad ID", "Detalle",
+            "Acción", "Entidad", "Entidad ID", "Detalle", "IP", "Navegador",
         ]
         filas = consultar(
             conn,
             "SELECT TOP (500) a.id, a.creado_en, u.usuario, u.nombre AS usuario_nombre, "
-            "sd.nombre AS sede, a.accion, a.entidad, a.entidad_id, a.detalle "
+            "sd.nombre AS sede, a.accion, a.entidad, a.entidad_id, a.detalle, a.ip, a.agente "
             "FROM auditoria a "
             "LEFT JOIN usuarios u ON u.id = a.usuario_id "
             "LEFT JOIN sedes sd ON sd.id = a.sede_id "
@@ -216,7 +216,7 @@ def exportar_csv(conn, tipo, sede_id):
             [
                 f["id"], f["creado_en"], f["usuario"], f["usuario_nombre"],
                 f["sede"] or "Global", f["accion"], f["entidad"],
-                f["entidad_id"], f["detalle"],
+                f["entidad_id"], f["detalle"], f["ip"], f["agente"],
             ]
             for f in filas
         ]

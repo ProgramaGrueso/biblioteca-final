@@ -73,10 +73,30 @@ def _clave_secreta() -> str:
     return clave
 
 
+def _ip_cliente():
+    """IP del cliente. Tras el túnel/proxy local se toma la cabecera, solo si el salto directo es loopback."""
+    directa = request.remote_addr or ""
+    if directa in ("127.0.0.1", "::1"):
+        reenviada = (request.headers.get("CF-Connecting-IP")
+                     or (request.headers.get("X-Forwarded-For") or "").split(",")[0]).strip()
+        if reenviada:
+            return reenviada[:45]
+    return directa[:45]
+
+
+def _fijar_origen(conn):
+    """Deja ip y navegador en el contexto de sesión SQL: la auditoría los toma por DEFAULT."""
+    cur = conn.cursor()
+    for clave, valor in (("ip", _ip_cliente()), ("agente", (request.headers.get("User-Agent") or "")[:200])):
+        cur.execute("EXEC sp_set_session_context @key = %s, @value = %s", (clave, valor))
+    cur.close()
+
+
 def conexion():
     """Una conexión por petición, cerrada en teardown."""
     if "db" not in g:
         g.db = conectar()
+        _fijar_origen(g.db)
     return g.db
 
 
@@ -595,6 +615,7 @@ def create_app():
         if not any(s["id"] == sede_id for s in sedes_del_usuario()):
             abort(403, description="No tienes acceso a esa sede.")
         session["sede_id"] = sede_id
+        _auditar("sede.cambiar", "sede", sede_id)
         flash("Sede activa actualizada.", "ok")
         destino = _destino_seguro(request.form.get("volver"), _pagina_inicio())
         return redirect(destino)
@@ -904,7 +925,7 @@ def create_app():
             cur.executemany("INSERT INTO usuario_sede (usuario_id, sede_id) VALUES (%s,%s)",
                             [(usuario_id, sid) for sid in sedes_ids])
             conexion().commit()
-            _auditar("usuario_sedes", "usuario", usuario_id, f"sedes={sedes_ids}")
+            _auditar("usuario.sedes", "usuario", usuario_id, f"sedes={sedes_ids}")
             flash("Sedes del usuario actualizadas.", "ok")
         except Exception:
             conexion().rollback()
@@ -927,7 +948,7 @@ def create_app():
         try:
             ejecutar(conexion(), "UPDATE usuarios SET activo=%s WHERE id=%s", (activo, usuario_id))
             conexion().commit()
-            _auditar("usuario_activado" if activo else "usuario_desactivado", "usuario", usuario_id)
+            _auditar("usuario.activar" if activo else "usuario.desactivar", "usuario", usuario_id)
             flash("Estado del usuario actualizado.", "ok")
         except Exception:
             conexion().rollback()
@@ -1053,7 +1074,7 @@ def create_app():
                 ejecutar(conexion(), "INSERT INTO sedes (nombre, direccion, activa) VALUES (%s, %s, 1)",
                          (nombre, direccion))
                 conexion().commit()
-                _auditar("sede_creada", "sede", None, nombre)
+                _auditar("sede.crear", "sede", None, nombre)
                 flash(f"Sede «{nombre}» creada.", "ok")
             except ReglaNegocio as exc:
                 conexion().rollback()
@@ -1072,7 +1093,7 @@ def create_app():
         try:
             ejecutar(conexion(), "UPDATE sedes SET activa=%s WHERE id=%s", (activa, sede_id))
             conexion().commit()
-            _auditar("sede_activada" if activa else "sede_desactivada", "sede", sede_id)
+            _auditar("sede.activar" if activa else "sede.desactivar", "sede", sede_id)
             flash("Estado de la sede actualizado.", "ok")
         except Exception:
             conexion().rollback()
@@ -1091,6 +1112,10 @@ def create_app():
         accion = request.args.get("accion", "").strip()
         desde = request.args.get("desde", "").strip()
         hasta = request.args.get("hasta", "").strip()
+        ip_txt = request.args.get("ip", "").strip()
+        if ip_txt:
+            filtros.append("a.ip LIKE %s")
+            params.append(f"{ip_txt}%")
         if usuario_txt:
             filtros.append("(u.usuario LIKE %s OR u.nombre LIKE %s)")
             params.extend([f"%{usuario_txt}%"] * 2)
@@ -1122,7 +1147,8 @@ def create_app():
                           tuple(params + [(pagina - 1) * limite, limite]))
         return render_template("auditoria.html", filas=filas, total=total, pagina=pagina,
                                paginas=max(1, (total + limite - 1) // limite),
-                               filtro_usuario=usuario_txt, accion=accion, desde=desde, hasta=hasta)
+                               filtro_usuario=usuario_txt, accion=accion, desde=desde, hasta=hasta,
+                               ip=ip_txt)
 
     # -- Errores ------------------------------------------------------------
     @app.errorhandler(400)
@@ -1132,6 +1158,9 @@ def create_app():
 
     @app.errorhandler(403)
     def _403(_e):
+        if usuario_actual():
+            conexion().rollback()
+            _auditar("acceso.denegado", "ruta", None, f"{request.method} {request.path}")
         return render_template("error.html", codigo=403,
                                mensaje="No tienes permiso para realizar esta acción."), 403
 
@@ -1227,7 +1256,7 @@ def _guardar_socio(socio_id):
             cur.execute("SELECT CAST(SCOPE_IDENTITY() AS INT) AS id")
             nuevo = int(cur.fetchone()[0])
             conexion().commit()
-            _auditar("socio_creado", "socio", nuevo, datos["codigo"])
+            _auditar("socio.crear", "socio", nuevo, datos["codigo"])
             flash("Socio registrado.", "ok")
             return redirect(url_for("socio_detalle", socio_id=nuevo))
         ejecutar(conexion(),
@@ -1236,7 +1265,7 @@ def _guardar_socio(socio_id):
                  (datos["codigo"], datos["nombre"], datos["dni"], datos["correo"], datos["carrera"],
                   datos["tipo"], datos["activo"], socio_id, sede["id"]))
         conexion().commit()
-        _auditar("socio_editado", "socio", socio_id, datos["codigo"])
+        _auditar("socio.editar", "socio", socio_id, datos["codigo"])
         flash("Socio actualizado.", "ok")
         return redirect(url_for("socio_detalle", socio_id=socio_id))
     except ReglaNegocio as exc:

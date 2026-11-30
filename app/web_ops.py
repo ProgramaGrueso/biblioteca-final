@@ -13,6 +13,7 @@ from flask import (
     render_template, request, url_for,
 )
 
+from app import servicios as svc
 from app import servicios_ops as ops
 from app.servicios import ReglaNegocio
 
@@ -61,6 +62,7 @@ def registrar(app, requiere, conexion, sede_activa, usuario_actual, destino_segu
             nombre, contenido = ops.exportar_csv(conexion(), clave, sede_id)
         except ReglaNegocio as exc:
             abort(400, description=str(exc))
+        svc.auditar(conexion(), usuario_actual()["id"], sede_id, "reporte.exportar", "reporte", None, nombre)
         return Response(
             contenido,
             mimetype="text/csv; charset=utf-8",
@@ -163,6 +165,8 @@ def registrar(app, requiere, conexion, sede_activa, usuario_actual, destino_segu
     @app.route("/admin/ia/reconstruir", methods=["POST"])
     @requiere("rol.admin")
     def admin_ia_reconstruir():
+        svc.auditar(conexion(), usuario_actual()["id"], sede_activa()["id"] if sede_activa() else None,
+                    "ia.reconstruir", "indice_ia", None, "Reconstrucción del índice IA")
         iniciado = ops.iniciar_reconstruccion_ia(current_app._get_current_object())
         if iniciado:
             flash("Reconstrucción del índice IA iniciada en segundo plano.", "ok")

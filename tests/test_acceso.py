@@ -378,6 +378,61 @@ class TestAcceso(unittest.TestCase):
         self.assertEqual(cb.get("/api/usuarios/sugerir?q=a").status_code, 403)
         self.assertEqual(cb.get("/api/libros/sugerir?q=anat").status_code, 200)
 
+    def _login_desde(self, usuario, ip, agente, cabeceras=None):
+        c = self.app.test_client()
+        h = {"User-Agent": agente, **(cabeceras or {})}
+        base = {"REMOTE_ADDR": ip}
+        token = _csrf(c.get("/login", headers=h, environ_base=base).get_data(as_text=True))
+        c.post("/login", data={"_csrf": token, "usuario": usuario, "clave": "demo1234", "codigo_acceso": "7337"},
+               headers=h, environ_base=base)
+        return c, h, base
+
+    def _ultima(self, accion, usuario):
+        from app.db import conectar, consultar
+        conn = conectar(BASE_TEST)
+        try:
+            return consultar(conn, "SELECT TOP 1 a.* FROM auditoria a JOIN usuarios u ON u.id = a.usuario_id "
+                                   "WHERE a.accion = %s AND u.usuario = %s ORDER BY a.id DESC", (accion, usuario))[0]
+        finally:
+            conn.close()
+
+    def test_auditoria_guarda_ip_y_navegador_y_no_se_confia_en_cabeceras_externas(self):
+        self._login_desde("consulta", "10.1.2.3", "NavegadorPrueba/1.0")
+        fila = self._ultima("login.ok", "consulta")
+        self.assertEqual((fila["ip"], fila["agente"]), ("10.1.2.3", "NavegadorPrueba/1.0"))
+        # Una IP externa no puede falsear la cabecera; desde el túnel local (loopback) sí se respeta.
+        self._login_desde("consulta", "10.9.9.9", "X", {"CF-Connecting-IP": "6.6.6.6"})
+        self.assertEqual(self._ultima("login.ok", "consulta")["ip"], "10.9.9.9")
+        self._login_desde("consulta", "127.0.0.1", "X", {"CF-Connecting-IP": "8.8.4.4"})
+        self.assertEqual(self._ultima("login.ok", "consulta")["ip"], "8.8.4.4")
+
+    def test_auditoria_es_solo_insercion(self):
+        from app.db import conectar, consultar, ejecutar
+        conn = conectar(BASE_TEST)
+        try:
+            self.assertTrue(consultar(conn, "SELECT TOP 1 id FROM auditoria"))
+            for sql in ("UPDATE auditoria SET detalle = 'x'", "DELETE FROM auditoria"):
+                with self.assertRaises(Exception) as cm:
+                    ejecutar(conn, sql)
+                conn.rollback()
+                self.assertIn("50001", str(cm.exception))  # THROW del disparador
+        finally:
+            conn.close()
+
+    def test_auditoria_registra_accesos_denegados_cambios_de_sede_y_exportaciones(self):
+        c, _, _ = self._login("biblio_centro")
+        self.assertEqual(c.get("/admin/usuarios").status_code, 403)
+        fila = self._ultima("acceso.denegado", "biblio_centro")
+        self.assertIn("/admin/usuarios", fila["detalle"])
+        ca, csrf, _ = self._login("admin")
+        self._post(ca, csrf, "/sede", sede_id=self.s_norte)
+        self.assertEqual(self._ultima("sede.cambiar", "admin")["entidad_id"], self.s_norte)
+        ca.get("/reportes/exportar/auditoria")
+        self.assertEqual(self._ultima("reporte.exportar", "admin")["entidad"], "reporte")
+        # La pantalla muestra el origen y filtra por IP.
+        html = ca.get("/admin/auditoria?ip=127.0").get_data(as_text=True)
+        self.assertIn("Origen", html)
+
     def test_lector_con_multa_no_puede_pedir(self):
         from app import servicios_ext as ext
         from app.db import conectar, consultar, ejecutar

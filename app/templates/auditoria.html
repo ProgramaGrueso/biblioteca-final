@@ -15,6 +15,7 @@
 <form class="buscador" method="get" action="{{ url_for('auditoria') }}">
   <input type="text" name="usuario" value="{{ filtro_usuario }}" placeholder="Usuario o nombre">
   <input type="text" name="accion" value="{{ accion }}" placeholder="Acción (ej. prestamo)">
+  <input type="text" name="ip" value="{{ ip }}" placeholder="IP (ej. 190.12.)">
   <input type="date" name="desde" value="{{ desde }}" aria-label="Desde">
   <input type="date" name="hasta" value="{{ hasta }}" aria-label="Hasta">
   <button class="boton boton-primario" type="submit">Filtrar</button>
@@ -25,7 +26,7 @@
   {% if filas %}
   <div class="tabla-envoltura">
     <table class="tabla tabla-compacta">
-      <thead><tr><th>Fecha</th><th>Usuario</th><th>Sede</th><th>Acción</th><th>Entidad</th><th>Detalle</th></tr></thead>
+      <thead><tr><th>Fecha</th><th>Usuario</th><th>Sede</th><th>Acción</th><th>Entidad</th><th>Detalle</th><th>Origen</th></tr></thead>
       <tbody>
         {% for f in filas %}
         <tr>
@@ -35,6 +36,7 @@
           <td><span class="chip">{{ f.accion }}</span></td>
           <td>{{ f.entidad or '—' }}{% if f.entidad_id %} #{{ f.entidad_id }}{% endif %}</td>
           <td>{{ f.detalle or '—' }}</td>
+          <td>{{ f.ip or '—' }}{% if f.agente %}<br><small title="{{ f.agente }}">{{ f.agente[:40] }}</small>{% endif %}</td>
         </tr>
         {% endfor %}
       </tbody>
@@ -42,9 +44,9 @@
   </div>
   {% if paginas > 1 %}
   <nav class="paginacion">
-    {% if pagina > 1 %}<a class="boton boton-suave" href="{{ url_for('auditoria', usuario=filtro_usuario, accion=accion, desde=desde, hasta=hasta, pagina=pagina-1) }}">← Anterior</a>{% endif %}
+    {% if pagina > 1 %}<a class="boton boton-suave" href="{{ url_for('auditoria', usuario=filtro_usuario, accion=accion, ip=ip, desde=desde, hasta=hasta, pagina=pagina-1) }}">← Anterior</a>{% endif %}
     <span>Página {{ pagina }} de {{ paginas }}</span>
-    {% if pagina < paginas %}<a class="boton boton-suave" href="{{ url_for('auditoria', usuario=filtro_usuario, accion=accion, desde=desde, hasta=hasta, pagina=pagina+1) }}">Siguiente →</a>{% endif %}
+    {% if pagina < paginas %}<a class="boton boton-suave" href="{{ url_for('auditoria', usuario=filtro_usuario, accion=accion, ip=ip, desde=desde, hasta=hasta, pagina=pagina+1) }}">Siguiente →</a>{% endif %}
   </nav>
   {% endif %}
   {% else %}
