@@ -6,6 +6,7 @@
   <title>{% block titulo %}Biblioteca Universitaria{% endblock %}</title>
   <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/favicon.png') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/estilos.css') }}">
+  <script>try { if (localStorage.getItem('menuOculto') === '1') document.documentElement.classList.add('menu-oculto'); } catch (e) {}</script>
 </head>
 <body>
 <div class="layout">
@@ -113,7 +114,7 @@
 
   <div class="principal">
     <header class="barra">
-      <button class="hamburguesa" type="button" aria-label="Abrir menú" aria-expanded="false" aria-controls="sidebar">☰</button>
+      <button class="hamburguesa" type="button" aria-label="Mostrar u ocultar el menú" title="Mostrar u ocultar el menú" aria-expanded="true" aria-controls="sidebar">☰</button>
       <div class="barra-sede">
         <span class="etiqueta">Sede activa</span>
         <form method="post" action="{{ url_for('cambiar_sede') }}" class="selector-sede" data-sin-bloqueo="1">

@@ -93,7 +93,7 @@ p { margin: .4rem 0; }
   top: 0;
   z-index: 20;
 }
-.hamburguesa { display: none; background: none; border: 1px solid var(--borde); border-radius: 8px; font-size: 1.2rem; padding: .1rem .55rem; cursor: pointer; color: var(--azul-800); }
+.hamburguesa { display: block; background: none; border: 1px solid var(--borde); border-radius: 8px; font-size: 1.2rem; padding: .1rem .55rem; cursor: pointer; color: var(--azul-800); }
 .barra-sede { display: flex; align-items: center; gap: .55rem; }
 .etiqueta { font-size: .72rem; text-transform: uppercase; letter-spacing: .1em; color: var(--texto-suave); }
 .selector-sede select { border: 1px solid var(--borde); background: #f8fafc; color: var(--azul-900); font-weight: 600; font-size: .88rem; padding: .35rem 2rem .35rem .6rem; border-radius: 8px; }
@@ -312,6 +312,11 @@ label { font-size: .8rem; font-weight: 600; color: #334155; display: block; marg
   .login-marca { padding: 1.6rem; }
   .login-lista, .login-marca small { display: none; }
   .ficha-portada { max-height: 280px; }
+}
+
+/* Escritorio: el botón ☰ oculta o muestra el menú lateral (se recuerda en el navegador). */
+@media (min-width: 761px) {
+  html.menu-oculto .sidebar { display: none; }
 }
 
 @media (max-width: 760px) {

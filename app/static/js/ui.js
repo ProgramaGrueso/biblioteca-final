@@ -52,9 +52,18 @@
     if (backdrop) backdrop.hidden = !abierto;
     if (hamburguesa) hamburguesa.setAttribute('aria-expanded', abierto ? 'true' : 'false');
   }
+  const esEscritorio = window.matchMedia('(min-width: 761px)');
   if (hamburguesa) {
+    // Escritorio: oculta/muestra el menú y lo recuerda; móvil: cajón con fondo.
+    hamburguesa.setAttribute('aria-expanded', raiz.classList.contains('menu-oculto') ? 'false' : 'true');
     hamburguesa.addEventListener('click', function () {
-      setSidebar(!sidebar.classList.contains('abierta'));
+      if (esEscritorio.matches) {
+        const oculto = raiz.classList.toggle('menu-oculto');
+        hamburguesa.setAttribute('aria-expanded', oculto ? 'false' : 'true');
+        try { localStorage.setItem('menuOculto', oculto ? '1' : '0'); } catch (e) { /* sin almacenamiento */ }
+      } else {
+        setSidebar(!sidebar.classList.contains('abierta'));
+      }
     });
   }
   if (backdrop) backdrop.addEventListener('click', function () { setSidebar(false); });

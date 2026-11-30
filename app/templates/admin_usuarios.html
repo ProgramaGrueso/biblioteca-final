@@ -85,32 +85,28 @@
           <td><strong>{{ u.usuario }}</strong></td>
           <td>{{ u.nombre }}</td>
           <td>
-            {{ u.sedes or '—' }}<br>
-            <button type="button" class="boton boton-suave boton-pequeno" data-abrir-modal="modal-sedes-{{ u.id }}">Editar sedes</button>
+            {{ u.sedes or '—' }}
           </td>
           <td>
-            <form method="post" action="{{ url_for('admin_usuario_rol', usuario_id=u.id) }}" class="form-inline" data-sin-bloqueo="1">
-              <input type="hidden" name="_csrf" value="{{ csrf_token }}">
-              <select name="rol_id" data-actual="{{ u.rol_id }}" onchange="if (confirm('¿Cambiar el rol de {{ u.usuario }}? Los permisos cambian de inmediato.')) { this.form.submit(); } else { this.value = this.dataset.actual; }" aria-label="Cambiar rol de {{ u.usuario }}">
-                {% for r in roles %}{% if r.activo or r.id == u.rol_id %}<option value="{{ r.id }}" {{ 'selected' if r.id == u.rol_id }}>{{ r.codigo }} · {{ r.nombre }}{% if not r.activo %} (inactivo){% endif %}</option>{% endif %}{% endfor %}
-              </select>
-            </form>
+            <span class="chip">{{ u.rol }}</span>
           </td>
           <td>{% if u.activo %}<span class="insignia insignia-verde">activo</span>{% else %}<span class="insignia insignia-gris">inactivo</span>{% endif %}</td>
           <td>
             <div class="acciones-fila">
             {% if u.id != usuario.id %}
+            <button type="button" class="boton boton-primario boton-pequeno" data-abrir-modal="modal-editar-{{ u.id }}" title="Cambiar nombre, rol y sedes">Editar</button>
+            {% else %}
+            <span class="nota">Tu cuenta</span>
+            {% endif %}
+            <button type="button" class="boton boton-suave boton-pequeno" data-abrir-modal="modal-clave-{{ u.id }}" title="Restablecer la contraseña">Clave</button>
+            {% if u.id != usuario.id %}
             <form method="post" action="{{ url_for('admin_usuario_estado', usuario_id=u.id) }}"
                   {% if u.activo %}data-confirmar-titulo="Desactivar usuario" data-confirmar="Al desactivar a «{{ u.usuario }}», su sesión activa se cerrará de inmediato y no podrá volver a ingresar hasta reactivarlo."{% endif %}>
               <input type="hidden" name="_csrf" value="{{ csrf_token }}">
               <input type="hidden" name="activo" value="{{ '0' if u.activo else '1' }}">
-              <button class="boton boton-suave boton-pequeno" type="submit">{{ 'Desactivar' if u.activo else 'Activar' }}</button>
+              <button class="boton {{ 'boton-peligro' if u.activo else 'boton-suave' }} boton-pequeno" type="submit">{{ 'Desactivar' if u.activo else 'Activar' }}</button>
             </form>
-            <button type="button" class="boton boton-suave boton-pequeno" data-abrir-modal="modal-editar-{{ u.id }}">Editar</button>
-            {% else %}
-            <span class="nota">Tu cuenta</span>
             {% endif %}
-            <button type="button" class="boton boton-suave boton-pequeno" data-abrir-modal="modal-clave-{{ u.id }}">Clave</button>
             </div>
           </td>
         </tr>
@@ -167,22 +163,6 @@
   </form>
 </dialog>
 {% endif %}
-
-<dialog id="modal-sedes-{{ u.id }}" class="modal-seguro" aria-labelledby="t-sedes-{{ u.id }}">
-  <div class="modal-cabecera"><h3 id="t-sedes-{{ u.id }}">Sedes de {{ u.usuario }}</h3></div>
-  <form method="post" action="{{ url_for('admin_usuario_sedes', usuario_id=u.id) }}" class="formulario">
-    <input type="hidden" name="_csrf" value="{{ csrf_token }}">
-    <div class="opciones">
-      {% for s in sedes %}
-      <label class="opcion"><input type="checkbox" name="sedes" value="{{ s.id }}" {{ 'checked' if (s.id|string) in asignadas }}> {{ s.nombre }}{% if not s.activa %} (inactiva){% endif %}</label>
-      {% endfor %}
-    </div>
-    <div class="modal-pie">
-      <button type="button" class="boton boton-suave" data-cerrar-modal>Cancelar</button>
-      <button type="submit" class="boton boton-primario">Guardar sedes</button>
-    </div>
-  </form>
-</dialog>
 
 <dialog id="modal-clave-{{ u.id }}" class="modal-seguro" aria-labelledby="t-clave-{{ u.id }}">
   <div class="modal-cabecera"><h3 id="t-clave-{{ u.id }}">Restablecer clave de {{ u.usuario }}</h3></div>
