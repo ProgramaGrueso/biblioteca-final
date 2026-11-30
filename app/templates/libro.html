@@ -21,7 +21,9 @@
         <p class="ficha-autor">{{ libro.autores or 'Autor no registrado' }}</p>
       </div>
       <div class="acciones">
-      {% if libro.disponibles and libro.disponibles > 0 %}
+      {% if libro.url_digital %}
+      <a class="boton boton-primario" href="{{ libro.url_digital }}" target="_blank" rel="noopener noreferrer">Abrir en línea</a>
+      {% elif libro.disponibles and libro.disponibles > 0 %}
       <span class="insignia insignia-verde insignia-grande">{{ libro.disponibles }} de {{ libro.ejemplares }} disponibles</span>
       {% else %}
       <span class="insignia insignia-gris insignia-grande">Sin ejemplares disponibles</span>
@@ -50,7 +52,9 @@
     {% endif %}
 
     {% set prestables = ejemplares|selectattr('estado', 'equalto', 'disponible')|list %}
-    {% if prestables %}
+    {% if libro.url_digital %}
+      <p class="aviso aviso-info">Título de la Biblioteca Virtual: se lee en línea, sin préstamo ni reserva.</p>
+    {% elif prestables %}
       {% if tiene('prestamo.registrar') %}
       <form class="form-prestamo" method="post" action="{{ url_for('prestamo_registrar') }}">
         <input type="hidden" name="_csrf" value="{{ csrf_token }}">
@@ -101,7 +105,7 @@
       {% endif %}
     {% endif %}
 
-    {% if tiene('mi.cuenta') and mi_estado %}
+    {% if tiene('mi.cuenta') and mi_estado and not libro.url_digital %}
     <div class="form-prestamo">
       <h3>Pedir este libro</h3>
       {% if mi_estado.en_prestamo %}
@@ -135,6 +139,7 @@
   </div>
 </div>
 
+{% if not libro.url_digital %}
 <section class="tarjeta">
   <div class="tarjeta-cabecera">
     <h2>Ejemplares en {{ sede_activa.nombre }}</h2>
@@ -189,6 +194,7 @@
   </form>
   {% endif %}
 </section>
+{% endif %}
 
 {% if similares %}
 <section class="seccion-recomendados">

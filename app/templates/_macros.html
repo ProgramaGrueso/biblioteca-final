@@ -22,7 +22,9 @@
     <p class="libro-score">Coincidencia {{ '%.0f'|format((l.get('score') or 0) * 100) }}%</p>
     {% if l.get('motivo') %}<p class="libro-motivo">{{ l.get('motivo') }}</p>{% endif %}
     {% endif %}
-    {% if l.get('disponibles') is not none %}
+    {% if l.get('url_digital') %}
+      <span class="insignia insignia-azul">Digital · acceso en línea</span>
+    {% elif l.get('disponibles') is not none %}
       {% if l.get('disponibles') and l.get('disponibles') > 0 %}
       <span class="insignia insignia-verde">{{ l.get('disponibles') }} disponible{{ 's' if l.get('disponibles') != 1 }}</span>
       {% else %}

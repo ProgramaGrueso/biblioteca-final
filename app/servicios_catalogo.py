@@ -57,6 +57,10 @@ def _normalizar_libro(datos):
     if portada_url and not portada_url.startswith(("http://", "https://", "/static/")):
         raise ReglaNegocio("La URL de portada debe iniciar con http://, https:// o /static/.")
 
+    url_digital = _texto_opcional(datos, "url_digital", 500)
+    if url_digital and not url_digital.startswith(("http://", "https://")):
+        raise ReglaNegocio("El enlace digital debe iniciar con http:// o https://.")
+
     return {
         "titulo": titulo,
         "subtitulo": _texto_opcional(datos, "subtitulo", 400),
@@ -69,6 +73,7 @@ def _normalizar_libro(datos):
         "paginas": paginas,
         "portada_url": portada_url,
         "area": _texto_opcional(datos, "area", 100),
+        "url_digital": url_digital,
     }
 
 
@@ -95,9 +100,9 @@ def crear_libro(conn, datos, usuario_id, sede_id):
     try:
         cur.execute(
             "INSERT INTO libros (titulo, subtitulo, autores, anio_primera_edicion, "
-            "editorial, isbn, idioma, materias, paginas, portada_url, area) "
+            "editorial, isbn, idioma, materias, paginas, portada_url, area, url_digital) "
             "OUTPUT INSERTED.id "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
             (
                 campos["titulo"],
                 campos["subtitulo"],
@@ -110,6 +115,7 @@ def crear_libro(conn, datos, usuario_id, sede_id):
                 campos["paginas"],
                 campos["portada_url"],
                 campos["area"],
+                campos["url_digital"],
             ),
         )
         libro_id = int(cur.fetchone()["id"])
@@ -144,7 +150,7 @@ def actualizar_libro(conn, libro_id, datos, usuario_id, sede_id):
             conn,
             "UPDATE libros SET titulo = %s, subtitulo = %s, autores = %s, "
             "anio_primera_edicion = %s, editorial = %s, isbn = %s, idioma = %s, "
-            "materias = %s, paginas = %s, portada_url = %s, area = %s "
+            "materias = %s, paginas = %s, portada_url = %s, area = %s, url_digital = %s "
             "WHERE id = %s",
             (
                 campos["titulo"],
@@ -158,6 +164,7 @@ def actualizar_libro(conn, libro_id, datos, usuario_id, sede_id):
                 campos["paginas"],
                 campos["portada_url"],
                 campos["area"],
+                campos["url_digital"],
                 libro_id,
             ),
         )

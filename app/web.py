@@ -142,9 +142,11 @@ def _buscar_libros(texto="", area="", limite=20, pagina=1, solo_disponibles=Fals
     sede = sede_activa()
     if not sede:
         return [], 0
-    filtros = ["e.sede_id = %s", "e.estado <> 'baja'"]
+    # Los títulos digitales (url_digital) son de la Biblioteca Virtual: se ven en todas las sedes.
+    fisico = "e.sede_id = %s AND e.estado <> 'baja'"
     if solo_disponibles:
-        filtros.append("e.estado = 'disponible'")
+        fisico += " AND e.estado = 'disponible'"
+    filtros = [f"(({fisico}) OR l.url_digital IS NOT NULL)"]
     params = [sede["id"]]
     texto = (texto or "").strip()
     if texto:
@@ -157,21 +159,21 @@ def _buscar_libros(texto="", area="", limite=20, pagina=1, solo_disponibles=Fals
     donde = " AND ".join(filtros)
     fila = consultar(conexion(),
                      f"SELECT COUNT(DISTINCT l.id) AS total FROM libros l "
-                     f"JOIN ejemplares e ON e.libro_id = l.id WHERE {donde}", tuple(params))[0]
+                     f"LEFT JOIN ejemplares e ON e.libro_id = l.id WHERE {donde}", tuple(params))[0]
     total = fila["total"] or 0
     offset = max(0, (pagina - 1) * limite)
     libros = consultar(
         conexion(),
         "SELECT l.id, l.titulo, l.subtitulo, l.autores, l.anio_primera_edicion, "
-        "       l.editorial, l.area, l.portada_url, l.isbn, "
-        "       SUM(CASE WHEN e.estado = 'disponible' THEN 1 ELSE 0 END) AS disponibles, "
+        "       l.editorial, l.area, l.portada_url, l.isbn, l.url_digital, "
+        "       SUM(CASE WHEN e.estado = 'disponible' AND e.sede_id = %s THEN 1 ELSE 0 END) AS disponibles, "
         "       COUNT(e.id) AS ejemplares "
-        "FROM libros l JOIN ejemplares e ON e.libro_id = l.id "
+        "FROM libros l LEFT JOIN ejemplares e ON e.libro_id = l.id "
         f"WHERE {donde} "
         "GROUP BY l.id, l.titulo, l.subtitulo, l.autores, l.anio_primera_edicion, "
-        "         l.editorial, l.area, l.portada_url, l.isbn "
+        "         l.editorial, l.area, l.portada_url, l.isbn, l.url_digital "
         "ORDER BY l.titulo OFFSET %s ROWS FETCH NEXT %s ROWS ONLY",
-        tuple(params + [offset, limite]))
+        tuple([sede["id"]] + params + [offset, limite]))
     return libros, total
 
 
@@ -181,8 +183,9 @@ def _areas_disponibles():
         return []
     filas = consultar(conexion(),
                       "SELECT DISTINCT l.area FROM libros l "
-                      "JOIN ejemplares e ON e.libro_id = l.id "
-                      "WHERE e.sede_id = %s AND e.estado <> 'baja' AND l.area IS NOT NULL ORDER BY l.area",
+                      "LEFT JOIN ejemplares e ON e.libro_id = l.id "
+                      "WHERE ((e.sede_id = %s AND e.estado <> 'baja') OR l.url_digital IS NOT NULL) "
+                      "AND l.area IS NOT NULL ORDER BY l.area",
                       (sede["id"],))
     return [f["area"] for f in filas]
 

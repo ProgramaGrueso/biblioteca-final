@@ -282,6 +282,35 @@ class TestAcceso(unittest.TestCase):
             cl, _, _ = self._login(usuario)
             self.assertEqual(cl.get("/recursos-virtuales").status_code, 200, usuario)
 
+    def test_libro_digital_se_ve_en_todas_las_sedes_y_no_se_presta(self):
+        from app.db import conectar, consultar, ejecutar
+        conn = conectar(BASE_TEST)
+        try:
+            ejecutar(conn, "INSERT INTO libros (titulo, autores, area, url_digital) "
+                           "VALUES ('Texto Digital Abierto','OpenStax','Medicina','https://openstax.org/x')")
+            conn.commit()
+            lid = consultar(conn, "SELECT id FROM libros WHERE titulo = 'Texto Digital Abierto'")[0]["id"]
+        finally:
+            conn.close()
+        for usuario in ("lector_centro", "lector_aqp", "admin"):
+            c, csrf, _ = self._login(usuario)
+            html = c.get("/catalogo?q=Texto+Digital").get_data(as_text=True)
+            self.assertIn("Texto Digital Abierto", html, usuario)
+            self.assertIn("Digital", html, usuario)
+            ficha = c.get(f"/libro/{lid}").get_data(as_text=True)
+            self.assertIn("Abrir en línea", ficha, usuario)
+            self.assertNotIn("Pedir este libro", ficha, usuario)
+            self.assertNotIn("Prestar este libro", ficha, usuario)
+        # Un enlace digital debe ser http(s).
+        from app import servicios_catalogo as cat
+        from app.servicios import ReglaNegocio
+        conn = conectar(BASE_TEST)
+        try:
+            with self.assertRaises(ReglaNegocio):
+                cat.crear_libro(conn, {"titulo": "Mal enlace", "url_digital": "javascript:alert(1)"}, None, None)
+        finally:
+            conn.close()
+
     def test_lector_con_multa_no_puede_pedir(self):
         from app import servicios_ext as ext
         from app.db import conectar, consultar, ejecutar

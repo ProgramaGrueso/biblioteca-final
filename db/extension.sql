@@ -127,3 +127,8 @@ GO
 IF COL_LENGTH('roles', 'activo') IS NULL
     ALTER TABLE roles ADD activo BIT NOT NULL CONSTRAINT df_roles_activo DEFAULT 1 WITH VALUES;
 GO
+
+-- Libros digitales: si url_digital tiene valor, el título es de la Biblioteca Virtual (sin ejemplares físicos).
+IF COL_LENGTH('libros', 'url_digital') IS NULL
+    ALTER TABLE libros ADD url_digital NVARCHAR(500) NULL;
+GO

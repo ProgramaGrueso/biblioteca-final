@@ -86,6 +86,11 @@
     </div>
 
     <div class="campo">
+      <label for="url_digital">Enlace digital (Biblioteca Virtual, opcional)</label>
+      <input id="url_digital" name="url_digital" type="url" maxlength="500"
+             value="{{ v.get('url_digital') or '' }}" placeholder="https://... (si se llena, el título es digital y no usa ejemplares)">
+    </div>
+    <div class="campo">
       <label for="portada_url">URL de portada</label>
       <input id="portada_url" name="portada_url" type="url" maxlength="300"
              value="{{ v.get('portada_url') or '' }}" placeholder="https://...">
