@@ -265,10 +265,15 @@ def resumen_sede(conn, sede_id=None):
 
 
 def auditar(conn, usuario_id, sede_id, accion, entidad=None, entidad_id=None,
-            detalle=None):
-    """Registra una acción en la tabla de auditoría."""
+            detalle=None, confirmar=True):
+    """Registra una acción en la tabla de auditoría.
+
+    Con confirmar=False la fila queda en la transacción abierta del llamador: se confirma o se
+    revierte junto con la acción auditada (sin auditoría no hay acción).
+    """
     _auditar(conn, usuario_id, sede_id, accion, entidad, entidad_id, detalle)
-    conn.commit()
+    if confirmar:
+        conn.commit()
 
 
 # ---------------------------------------------------------------------------

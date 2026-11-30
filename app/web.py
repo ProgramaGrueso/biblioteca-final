@@ -143,14 +143,25 @@ def requiere(permiso):
     return decorador
 
 
-def _auditar(accion, entidad=None, entidad_id=None, detalle=None):
-    """Registra en auditoría a través de la capa de servicios."""
+def _auditar(accion, entidad=None, entidad_id=None, detalle=None, confirmar=True):
+    """Registra en auditoría. Estricta: si falla, el error sube y la acción no se confirma.
+
+    Para acciones de escritura se llama con confirmar=False ANTES del commit, de modo que acción y
+    auditoría se confirman juntas o se revierten juntas.
+    """
     u = usuario_actual() or {}
     sede = sede_activa() or {}
+    svc.auditar(conexion(), u.get("id"), sede.get("id"), accion, entidad, entidad_id, detalle,
+                confirmar=confirmar)
+
+
+def _auditar_o_registrar(accion, entidad=None, entidad_id=None, detalle=None):
+    """Solo para eventos que no cambian datos (logout, acceso denegado): el resultado ya es seguro
+    (sesión cerrada, acceso negado) aunque la auditoría falle; el fallo queda en el log."""
     try:
-        svc.auditar(conexion(), u.get("id"), sede.get("id"), accion,
-                    entidad, entidad_id, detalle)
-    except Exception:  # la auditoría nunca debe tumbar la operación principal
+        _auditar(accion, entidad, entidad_id, detalle)
+    except Exception:
+        conexion().rollback()
         log.exception("No se pudo registrar auditoría: %s", accion)
 
 
@@ -599,7 +610,7 @@ def create_app():
             return redirect(url_for("login"))
         u = usuario_actual() or {}
         nombre = u.get("usuario")
-        _auditar("logout", "usuario", u.get("id"), f"Cierre de sesión de {nombre}")
+        _auditar_o_registrar("logout", "usuario", u.get("id"), f"Cierre de sesión de {nombre}")
         session.clear()
         flash(f"Sesión cerrada ({nombre}).", "ok")
         return redirect(url_for("login"))
@@ -924,8 +935,8 @@ def create_app():
             cur.execute("DELETE FROM usuario_sede WHERE usuario_id=%s", (usuario_id,))
             cur.executemany("INSERT INTO usuario_sede (usuario_id, sede_id) VALUES (%s,%s)",
                             [(usuario_id, sid) for sid in sedes_ids])
+            _auditar("usuario.sedes", "usuario", usuario_id, f"sedes={sedes_ids}", confirmar=False)
             conexion().commit()
-            _auditar("usuario.sedes", "usuario", usuario_id, f"sedes={sedes_ids}")
             flash("Sedes del usuario actualizadas.", "ok")
         except Exception:
             conexion().rollback()
@@ -947,8 +958,8 @@ def create_app():
             return redirect(url_for("admin_usuarios"))
         try:
             ejecutar(conexion(), "UPDATE usuarios SET activo=%s WHERE id=%s", (activo, usuario_id))
+            _auditar("usuario.activar" if activo else "usuario.desactivar", "usuario", usuario_id, confirmar=False)
             conexion().commit()
-            _auditar("usuario.activar" if activo else "usuario.desactivar", "usuario", usuario_id)
             flash("Estado del usuario actualizado.", "ok")
         except Exception:
             conexion().rollback()
@@ -1073,8 +1084,8 @@ def create_app():
                     raise ReglaNegocio("El nombre de la sede es obligatorio.")
                 ejecutar(conexion(), "INSERT INTO sedes (nombre, direccion, activa) VALUES (%s, %s, 1)",
                          (nombre, direccion))
+                _auditar("sede.crear", "sede", None, nombre, confirmar=False)
                 conexion().commit()
-                _auditar("sede.crear", "sede", None, nombre)
                 flash(f"Sede «{nombre}» creada.", "ok")
             except ReglaNegocio as exc:
                 conexion().rollback()
@@ -1092,8 +1103,8 @@ def create_app():
         activa = 1 if request.form.get("activa") == "1" else 0
         try:
             ejecutar(conexion(), "UPDATE sedes SET activa=%s WHERE id=%s", (activa, sede_id))
+            _auditar("sede.activar" if activa else "sede.desactivar", "sede", sede_id, confirmar=False)
             conexion().commit()
-            _auditar("sede.activar" if activa else "sede.desactivar", "sede", sede_id)
             flash("Estado de la sede actualizado.", "ok")
         except Exception:
             conexion().rollback()
@@ -1160,7 +1171,7 @@ def create_app():
     def _403(_e):
         if usuario_actual():
             conexion().rollback()
-            _auditar("acceso.denegado", "ruta", None, f"{request.method} {request.path}")
+            _auditar_o_registrar("acceso.denegado", "ruta", None, f"{request.method} {request.path}")
         return render_template("error.html", codigo=403,
                                mensaje="No tienes permiso para realizar esta acción."), 403
 
@@ -1255,8 +1266,8 @@ def _guardar_socio(socio_id):
                          datos["carrera"], datos["tipo"], sede["id"], datos["activo"]))
             cur.execute("SELECT CAST(SCOPE_IDENTITY() AS INT) AS id")
             nuevo = int(cur.fetchone()[0])
+            _auditar("socio.crear", "socio", nuevo, datos["codigo"], confirmar=False)
             conexion().commit()
-            _auditar("socio.crear", "socio", nuevo, datos["codigo"])
             flash("Socio registrado.", "ok")
             return redirect(url_for("socio_detalle", socio_id=nuevo))
         ejecutar(conexion(),
@@ -1264,8 +1275,8 @@ def _guardar_socio(socio_id):
                  "WHERE id=%s AND sede_id=%s",
                  (datos["codigo"], datos["nombre"], datos["dni"], datos["correo"], datos["carrera"],
                   datos["tipo"], datos["activo"], socio_id, sede["id"]))
+        _auditar("socio.editar", "socio", socio_id, datos["codigo"], confirmar=False)
         conexion().commit()
-        _auditar("socio.editar", "socio", socio_id, datos["codigo"])
         flash("Socio actualizado.", "ok")
         return redirect(url_for("socio_detalle", socio_id=socio_id))
     except ReglaNegocio as exc:

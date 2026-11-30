@@ -72,20 +72,11 @@ def registrar(app, requiere, conexion, sede_activa, usuario_actual, destino_segu
     """Registra rutas de OPAC público y gestión de contraseñas en ``app``."""
 
     def _auditar(accion, entidad=None, entidad_id=None, detalle=None):
+        """Estricta y dentro de la transacción abierta: se confirma junto con la acción auditada."""
         u = usuario_actual() or {}
         sede = sede_activa() or {}
-        try:
-            svc.auditar(
-                conexion(),
-                u.get("id"),
-                sede.get("id"),
-                accion,
-                entidad,
-                entidad_id,
-                detalle,
-            )
-        except Exception:
-            log.exception("No se pudo registrar auditoría: %s", accion)
+        svc.auditar(conexion(), u.get("id"), sede.get("id"), accion, entidad, entidad_id, detalle,
+                    confirmar=False)
 
     # -- OPAC público (sin login) -------------------------------------------
     @app.route("/opac")
@@ -263,16 +254,16 @@ def registrar(app, requiere, conexion, sede_activa, usuario_actual, destino_segu
                     "UPDATE usuarios SET clave_hash = %s WHERE id = %s",
                     (nuevo_hash, u["id"]),
                 )
-                conexion().commit()
-                import hashlib
-                from flask import session
-                session["_clave_fp"] = hashlib.sha256(nuevo_hash.encode("utf-8")).hexdigest()[:16]
                 _auditar(
                     "usuario.clave_cambiar",
                     "usuario",
                     u["id"],
                     f"Cambio de contraseña de {filas[0]['usuario']}",
                 )
+                conexion().commit()
+                import hashlib
+                from flask import session
+                session["_clave_fp"] = hashlib.sha256(nuevo_hash.encode("utf-8")).hexdigest()[:16]
                 flash("Contraseña actualizada correctamente.", "ok")
             except Exception:
                 conexion().rollback()
@@ -307,13 +298,13 @@ def registrar(app, requiere, conexion, sede_activa, usuario_actual, destino_segu
                 "UPDATE usuarios SET clave_hash = %s WHERE id = %s",
                 (nuevo_hash, usuario_id),
             )
-            conexion().commit()
             _auditar(
                 "usuario.clave_reset",
                 "usuario",
                 usuario_id,
                 f"Restablecimiento de contraseña de {objetivo['usuario']}",
             )
+            conexion().commit()
             flash(f"Contraseña de «{objetivo['usuario']}» restablecida.", "ok")
         except Exception:
             conexion().rollback()

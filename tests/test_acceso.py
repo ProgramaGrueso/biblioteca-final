@@ -320,7 +320,9 @@ class TestAcceso(unittest.TestCase):
             self.assertEqual(nombres(texto="biblio"), {"biblio_centro", "biblio_norte"})
             self.assertEqual(nombres(texto="biblio", sede_id=self.s_norte), {"biblio_norte"})
             rol = consultar(conn, "SELECT id FROM roles WHERE nombre = 'Consulta'")[0]["id"]
-            self.assertEqual(nombres(rol_id=rol), {"consulta"})
+            solo_consulta = nombres(rol_id=rol)
+            self.assertIn("consulta", solo_consulta)
+            self.assertNotIn("admin", solo_consulta)
             self.assertEqual(nombres(texto="biblio", estado="inactivo"), set())
             self.assertIn("admin", nombres(estado="activo"))
         finally:
@@ -432,6 +434,42 @@ class TestAcceso(unittest.TestCase):
         # La pantalla muestra el origen y filtra por IP.
         html = ca.get("/admin/auditoria?ip=127.0").get_data(as_text=True)
         self.assertIn("Origen", html)
+
+    def test_accion_y_auditoria_son_atomicas_si_la_auditoria_falla_no_hay_accion(self):
+        from unittest import mock
+        from app import servicios as svc
+        from app import servicios_acceso as acceso
+        from app.db import conectar, consultar
+        conn = conectar(BASE_TEST)
+        try:
+            rol = consultar(conn, "SELECT id FROM roles WHERE nombre = 'Consulta'")[0]["id"]
+            acceso.crear_cuenta(conn, "atomica_x", "Atómica X", "clave1234", rol, [self.s_centro], None, self.u_admin)
+            uid = consultar(conn, "SELECT id FROM usuarios WHERE usuario = 'atomica_x'")[0]["id"]
+        finally:
+            conn.close()
+        original = svc.auditar
+
+        def falla(conn, usuario_id, sede_id, accion, *a, **k):
+            if accion == "usuario.desactivar":
+                raise RuntimeError("auditoría caída")
+            return original(conn, usuario_id, sede_id, accion, *a, **k)
+
+        def estado():
+            c = conectar(BASE_TEST)
+            try:
+                return (consultar(c, "SELECT activo FROM usuarios WHERE id = %s", (uid,))[0]["activo"],
+                        len(consultar(c, "SELECT 1 AS x FROM auditoria WHERE accion = 'usuario.desactivar' "
+                                         "AND entidad_id = %s", (uid,))))
+            finally:
+                c.close()
+
+        c, csrf, _ = self._login("admin")
+        with mock.patch.object(svc, "auditar", falla):
+            r = self._post(c, csrf, f"/admin/usuarios/{uid}/estado", activo="0")
+        self.assertIn("No se pudo actualizar", r.get_data(as_text=True))
+        self.assertEqual(estado(), (True, 0))      # sin auditoría, la acción no ocurrió
+        self._post(c, csrf, f"/admin/usuarios/{uid}/estado", activo="0")
+        self.assertEqual(estado(), (False, 1))     # con auditoría, ambas quedaron
 
     def test_lector_con_multa_no_puede_pedir(self):
         from app import servicios_ext as ext
